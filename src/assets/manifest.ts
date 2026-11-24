@@ -56,6 +56,49 @@ const HUD_PORTRAIT_FILES: Record<string, string> = {
   hud_portrait_happy: "assets/runtime/hud_portrait_happy.png",
 };
 
+// v106 PRUEBA (2026-11-24, Angelo: pixelfx effects in every chapter):
+// pixelfx v0.3.1 effects exported as sprite sheets with the repo's own
+// render tool (`node tools/render.mjs <id> --sheet --bg none --no-actor
+// --fps 10`). Only the needed sheets are vendored — never the whole library.
+// Keys are pfx_<name>. frameWidth/Height are the effect's native canvas
+// size from `tools/list.mjs` (verified against each sheet's JSON).
+// All sheets are native scale (the game renders linear-filtered; overlays
+// are atmospheric so softness is fine, accents are small). Overlays are
+// displayed 4x as ADD-blend sky layers.
+const PIXELFX_SHEETS: Record<string, { file: string; frameWidth: number; frameHeight: number }> = {
+  // Full-screen weather overlays (320x180, 1x).
+  pfx_fireflies: { file: "assets/runtime/pixelfx/fireflies.png", frameWidth: 320, frameHeight: 180 },
+  pfx_fog: { file: "assets/runtime/pixelfx/fog.png", frameWidth: 320, frameHeight: 180 },
+  pfx_snow: { file: "assets/runtime/pixelfx/snow.png", frameWidth: 320, frameHeight: 180 },
+  pfx_aurora: { file: "assets/runtime/pixelfx/aurora.png", frameWidth: 320, frameHeight: 180 },
+  pfx_storm: { file: "assets/runtime/pixelfx/storm.png", frameWidth: 320, frameHeight: 180 },
+  pfx_god_rays: { file: "assets/runtime/pixelfx/god-rays.png", frameWidth: 320, frameHeight: 180 },
+  pfx_cherry_blossoms: { file: "assets/runtime/pixelfx/cherry-blossoms.png", frameWidth: 320, frameHeight: 180 },
+  pfx_shooting_stars: { file: "assets/runtime/pixelfx/shooting-stars.png", frameWidth: 320, frameHeight: 180 },
+  // Ambient accents (native dims).
+  pfx_butterfly: { file: "assets/runtime/pixelfx/butterfly.png", frameWidth: 128, frameHeight: 88 },
+  pfx_ghost: { file: "assets/runtime/pixelfx/ghost.png", frameWidth: 96, frameHeight: 100 },
+  pfx_wisp: { file: "assets/runtime/pixelfx/wisp.png", frameWidth: 128, frameHeight: 104 },
+  pfx_jellyfish: { file: "assets/runtime/pixelfx/jellyfish.png", frameWidth: 96, frameHeight: 120 },
+  pfx_fish_school: { file: "assets/runtime/pixelfx/fish-school.png", frameWidth: 136, frameHeight: 80 },
+  pfx_brazier: { file: "assets/runtime/pixelfx/brazier.png", frameWidth: 112, frameHeight: 148 },
+  pfx_campfire: { file: "assets/runtime/pixelfx/campfire.png", frameWidth: 128, frameHeight: 128 },
+  pfx_torch: { file: "assets/runtime/pixelfx/torch.png", frameWidth: 72, frameHeight: 120 },
+  pfx_fire_tornado: { file: "assets/runtime/pixelfx/fire-tornado.png", frameWidth: 120, frameHeight: 152 },
+  pfx_ice_crystal: { file: "assets/runtime/pixelfx/ice-crystal.png", frameWidth: 96, frameHeight: 100 },
+  pfx_shadow_flames: { file: "assets/runtime/pixelfx/shadow-flames.png", frameWidth: 104, frameHeight: 112 },
+  pfx_necro_skulls: { file: "assets/runtime/pixelfx/necro-skulls.png", frameWidth: 136, frameHeight: 116 },
+  pfx_void_orb: { file: "assets/runtime/pixelfx/void-orb.png", frameWidth: 168, frameHeight: 160 },
+  pfx_storm_cloud: { file: "assets/runtime/pixelfx/storm-cloud.png", frameWidth: 168, frameHeight: 176 },
+  pfx_ball_lightning: { file: "assets/runtime/pixelfx/ball-lightning.png", frameWidth: 136, frameHeight: 104 },
+  pfx_bubbles: { file: "assets/runtime/pixelfx/bubbles.png", frameWidth: 104, frameHeight: 112 },
+  pfx_tornado: { file: "assets/runtime/pixelfx/tornado.png", frameWidth: 196, frameHeight: 168 },
+  pfx_power_star: { file: "assets/runtime/pixelfx/power-star.png", frameWidth: 88, frameHeight: 84 },
+  pfx_gem_spin: { file: "assets/runtime/pixelfx/gem-spin.png", frameWidth: 64, frameHeight: 64 },
+  pfx_arcane_orb: { file: "assets/runtime/pixelfx/arcane-orb.png", frameWidth: 136, frameHeight: 112 },
+  pfx_rune_circle: { file: "assets/runtime/pixelfx/rune-circle.png", frameWidth: 136, frameHeight: 100 },
+};
+
 export function queueAssets(load: Phaser.Loader.LoaderPlugin) {
   queueHudIcons(load);
   for (const [key, url] of Object.entries(BACKDROPS)) load.image(key, url);
@@ -68,6 +111,9 @@ export function queueAssets(load: Phaser.Loader.LoaderPlugin) {
   for (const [key, meta] of Object.entries(PROPS)) load.image(key, meta.file);
   for (const [key, file] of Object.entries(WALLBLOCK_FILES)) load.image(key, file);
   for (const [key, file] of Object.entries(BUTTERFLY_FILES)) load.image(key, file);
+  for (const [key, meta] of Object.entries(PIXELFX_SHEETS)) {
+    load.spritesheet(key, meta.file, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
+  }
   for (const [key, file] of Object.entries(AUDIO_FILES)) load.audio(key, `assets/audio/${file}`);
 }
 

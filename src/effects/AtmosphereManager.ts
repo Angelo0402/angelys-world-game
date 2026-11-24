@@ -154,6 +154,65 @@ export class AtmosphereManager {
     void a0;
   }
 
+  // ------------------------------------------------------------ v106 pixelfx
+  // pixelfx v0.3.1 effects as sprite sheets (see manifest PIXELFX_SHEETS):
+  // looping ambient art per chapter, visual only — no physics, no gameplay.
+  // Sheets are screen-anchored (scrollFactor 0) like every other preset, so
+  // they follow the camera into ch11's underground phase too. Frame count is
+  // read off the loaded texture, so a re-render at another fps needs no
+  // code change; anims are created once and guarded by anims.exists.
+
+  private pfxAnimKey(key: string) {
+    const animKey = `pfx_anim_${key}`;
+    if (this.scene.anims.exists(animKey)) return animKey;
+    if (!this.scene.textures.exists(key)) return null;
+    const tex = this.scene.textures.get(key);
+    const frames = (tex as unknown as { frames?: Record<string, unknown> }).frames;
+    const count = frames ? Object.keys(frames).filter((k) => /^\d+$/.test(k)).length : 0;
+    if (count < 2) return null;
+    this.scene.anims.create({
+      key: animKey,
+      frames: this.scene.anims.generateFrameNumbers(key, { start: 0, end: count - 1 }),
+      frameRate: 10,
+      repeat: -1,
+    });
+    return animKey;
+  }
+
+  /** One looping pixelfx sprite. displayW/H set the on-screen size. */
+  private pfx(key: string, x: number, y: number, depth: number, opts: {
+    displayW?: number; displayH?: number; alpha?: number;
+    blendMode?: Phaser.BlendModes; tint?: number; flipX?: boolean;
+    drift?: { dx: number; dy: number; dur: number };
+  } = {}) {
+    const animKey = this.pfxAnimKey(key);
+    if (!animKey) return null;
+    const s = this.scene.add.sprite(x, y, key, 0).setDepth(depth).setScrollFactor(0);
+    if (opts.displayW && opts.displayH) s.setDisplaySize(opts.displayW, opts.displayH);
+    if (opts.alpha !== undefined) s.setAlpha(opts.alpha);
+    if (opts.blendMode !== undefined) s.setBlendMode(opts.blendMode);
+    if (opts.tint !== undefined) s.setTint(opts.tint);
+    if (opts.flipX) s.setFlipX(true);
+    s.play(animKey);
+    if (opts.drift) {
+      this.scene.tweens.add({
+        targets: s, x: x + opts.drift.dx, y: y + opts.drift.dy,
+        duration: opts.drift.dur, yoyo: true, repeat: -1, ease: "Sine.easeInOut",
+      });
+    }
+    this.objects.push(s);
+    return s;
+  }
+
+  /** Full-screen weather overlay: 320x180 sheet, ADD blend so the sheet's
+   * own faint sky wash only brightens the chapter art instead of covering
+   * it. Displayed 1280x720 centred — covers 1280x576 with overflow. */
+  private pfxSky(key: string, alpha: number, depth = -40, tint?: number) {
+    return this.pfx(key, GAME_W / 2, GAME_H / 2, depth, {
+      displayW: GAME_W, displayH: 720, alpha, blendMode: Phaser.BlendModes.ADD, tint,
+    });
+  }
+
   // ------------------------------------------------------------ v61 light layer
   // All helpers are screen-anchored (scrollFactor 0, like the existing
   // glows), additive, and low-alpha by design. Depths follow the file plan:
@@ -271,6 +330,10 @@ export class AtmosphereManager {
       scale: { start: 0.32, end: 0 }, alpha: { start: 0.85, end: 0 },
       tint: 0xfff27a, blendMode: Phaser.BlendModes.ADD, frequency: 93, // 4200/93 = 45 alive (v60: x3)
     }, -40);
+    // v106 PRUEBA: pixelfx fireflies sky + drifting butterflies.
+    this.pfxSky("pfx_fireflies", 0.9);
+    this.pfx("pfx_butterfly", 300, 170, -30, { displayW: 64, displayH: 44, drift: { dx: 60, dy: -30, dur: 5200 } });
+    this.pfx("pfx_butterfly", 900, 240, -30, { displayW: 64, displayH: 44, flipX: true, drift: { dx: -70, dy: 26, dur: 6100 } });
   }
 
   /** 2. Moonlit Ruins: mist layers + moonbeams + ~36 blue motes. (v60: x3) */
@@ -295,6 +358,10 @@ export class AtmosphereManager {
       scale: { start: 0.25, end: 0 }, alpha: { start: 0.7, end: 0 },
       tint: 0x9fb8ff, blendMode: Phaser.BlendModes.ADD, frequency: 110, // 36 alive (v60: x3)
     }, -40);
+    // v106 PRUEBA: pixelfx fog sky + drifting ghosts.
+    this.pfxSky("pfx_fog", 0.75);
+    this.pfx("pfx_ghost", 350, 300, -30, { displayW: 72, displayH: 75, drift: { dx: 50, dy: -40, dur: 6000 } });
+    this.pfx("pfx_ghost", 950, 220, -30, { displayW: 72, displayH: 75, flipX: true, drift: { dx: -60, dy: 30, dur: 7000 } });
   }
 
   /** 3. Volcanic Caves: ~87 rising ash motes + flickering lava glows. (v60: x3) */
@@ -321,6 +388,11 @@ export class AtmosphereManager {
     this.godRay(350, 20, 90, 0xffc27a, 0.09, 0.14);
     this.godRay(900, -18, 110, 0xffc27a, 0.08, 0.12);
     this.floorSheen(0xff7a2a, 0.10, 0.15, 8);
+    // v106 PRUEBA: no sky overlay in the caves — pixelfx fire on the ground.
+    this.pfx("pfx_brazier", 200, 389, 20, { displayW: 168, displayH: 222 });
+    this.pfx("pfx_campfire", 640, 420, 20, { displayW: 160, displayH: 160 });
+    this.pfx("pfx_torch", 1080, 425, 20, { displayW: 90, displayH: 150 });
+    this.pfx("pfx_fire_tornado", 880, 405, 20, { displayW: 150, displayH: 190 });
   }
 
   /** 4. Frozen Peaks: two snow layers (~120 total) + wind streaks. (v60: x3) */
@@ -373,6 +445,11 @@ export class AtmosphereManager {
       rotate: { start: 0, end: 90 },
       tint: 0xd8ecff, blendMode: Phaser.BlendModes.ADD, frequency: 200, // 8 alive
     }, 20);
+    // v106 PRUEBA: pixelfx snow + aurora skies, drifting ice crystals.
+    this.pfxSky("pfx_snow", 0.9);
+    this.pfxSky("pfx_aurora", 0.55, -52);
+    this.pfx("pfx_ice_crystal", 320, 200, -30, { displayW: 96, displayH: 100, drift: { dx: 40, dy: -30, dur: 5000 } });
+    this.pfx("pfx_ice_crystal", 980, 150, -30, { displayW: 96, displayH: 100, drift: { dx: -40, dy: 30, dur: 5800 } });
   }
 
   /** 5. The Shadow Castle: shadow fog + torch glows flickering out of sync. (v60: x3 torches) */
@@ -393,6 +470,10 @@ export class AtmosphereManager {
     this.bouncePool(240, GROUND_Y - 12, 220, 60, 0xffa030, 0.13, 0.18);
     this.bouncePool(640, GROUND_Y - 12, 240, 65, 0xffa030, 0.14, 0.19);
     this.bouncePool(1040, GROUND_Y - 12, 220, 60, 0xffa030, 0.13, 0.18);
+    // v106 PRUEBA: pixelfx fog sky (darker tint) + shadow fire + skulls.
+    this.pfxSky("pfx_fog", 0.7, -40, 0x8a7bd8);
+    this.pfx("pfx_shadow_flames", 300, 444, 20, { displayW: 104, displayH: 112 });
+    this.pfx("pfx_necro_skulls", 900, 220, -30, { displayW: 136, displayH: 116, drift: { dx: 50, dy: -26, dur: 6500 } });
   }
 
   /** F1 PRUEBA (features cron 2026-11-13) — 11. The Graveyard.
@@ -448,6 +529,12 @@ export class AtmosphereManager {
       scale: { start: 0.25, end: 0 }, alpha: { start: 0.5, end: 0 },
       tint: 0xb8c4a8, frequency: 140, // 5000/140 = ~36 alive
     }, -40);
+    // v106 PRUEBA: pixelfx fog sky (grave-green tint) + wisps + void orb.
+    this.pfxSky("pfx_fog", 0.7, -40, 0x9fb8a0);
+    this.pfx("pfx_wisp", 250, 220, -30, { displayW: 64, displayH: 52, drift: { dx: 60, dy: -30, dur: 6000 } });
+    this.pfx("pfx_wisp", 640, 300, -30, { displayW: 64, displayH: 52, drift: { dx: -50, dy: 26, dur: 6800 } });
+    this.pfx("pfx_wisp", 1050, 200, -30, { displayW: 64, displayH: 52, drift: { dx: 50, dy: -20, dur: 5600 } });
+    this.pfx("pfx_void_orb", 800, 150, -30, { displayW: 126, displayH: 120, drift: { dx: -40, dy: 24, dur: 7000 } });
   }
 
   /** 6. The Sky Tower: cloud parallax layers + ~60 sideways wind dust motes. (v60: x3) */
@@ -470,6 +557,10 @@ export class AtmosphereManager {
     this.godRay(1080, 18, 120, 0xfff3c8, 0.11, 0.17);
     this.bouncePool(400, GROUND_Y - 12, 300, 60, 0xfff6d8, 0.09, 0.13);
     this.bouncePool(900, GROUND_Y - 12, 300, 60, 0xfff6d8, 0.09, 0.13);
+    // v106 PRUEBA: pixelfx storm sky + storm cloud + ball lightning.
+    this.pfxSky("pfx_storm", 0.85);
+    this.pfx("pfx_storm_cloud", 900, 130, -45, { displayW: 210, displayH: 220, drift: { dx: -60, dy: 10, dur: 8000 } });
+    this.pfx("pfx_ball_lightning", 300, 200, -30, { displayW: 102, displayH: 78, drift: { dx: 70, dy: 40, dur: 5500 } });
   }
 
   /** 7. The Sunken Temple: ambient + scenery bubbles (~72) + caustics overlay. (v60: x3) */
@@ -495,6 +586,11 @@ export class AtmosphereManager {
     this.bouncePool(360, GROUND_Y - 12, 260, 55, 0x8fe0ff, 0.10, 0.15);
     this.bouncePool(900, GROUND_Y - 12, 260, 55, 0x8fe0ff, 0.10, 0.15);
     this.floorSheen(0x9fe8ff, 0.12, 0.17, 10);
+    // v106 PRUEBA: no sky overlay underwater — pixelfx bubbles + sea life.
+    this.pfx("pfx_bubbles", 250, 300, -30, { displayW: 104, displayH: 112, drift: { dx: 20, dy: -40, dur: 6000 } });
+    this.pfx("pfx_bubbles", 1000, 250, -30, { displayW: 104, displayH: 112, drift: { dx: -20, dy: -30, dur: 7000 } });
+    this.pfx("pfx_jellyfish", 700, 200, -30, { displayW: 72, displayH: 90, drift: { dx: 40, dy: 30, dur: 6500 } });
+    this.pfx("pfx_fish_school", 500, 330, -30, { displayW: 102, displayH: 60, drift: { dx: 90, dy: -10, dur: 7500 } });
   }
 
   /** 8. The Clockwork Desert: bottom-only sand drift (~30) + rising heat streaks. (v60: x3) */
@@ -520,6 +616,9 @@ export class AtmosphereManager {
     this.godRay(1120, 20, 100, 0xffd27a, 0.10, 0.15);
     this.bouncePool(300, GROUND_Y - 12, 300, 60, 0xffd27a, 0.10, 0.15);
     this.bouncePool(850, GROUND_Y - 12, 300, 60, 0xffd27a, 0.11, 0.16);
+    // v106 PRUEBA: pixelfx god-rays sky + dust-devil tornado.
+    this.pfxSky("pfx_god_rays", 0.8);
+    this.pfx("pfx_tornado", 950, 416, 20, { displayW: 196, displayH: 168 });
   }
 
   /** 9. Squishy Valley: candy sparkles (~15). No reachable decor list exists, so particles only. (v60: x3) */
@@ -536,6 +635,11 @@ export class AtmosphereManager {
     this.godRay(900, -12, 100, 0xffe8c8, 0.09, 0.14);
     this.bouncePool(400, GROUND_Y - 12, 260, 55, 0xffb7e8, 0.10, 0.14);
     this.bouncePool(880, GROUND_Y - 12, 260, 55, 0xffd8a8, 0.09, 0.14);
+    // v106 PRUEBA: pixelfx cherry-blossom sky + floating star + gem.
+    this.pfxSky("pfx_cherry_blossoms", 0.85);
+    this.pfx("pfx_power_star", 300, 180, -30, { displayW: 88, displayH: 84, drift: { dx: 40, dy: -30, dur: 5200 } });
+    this.pfx("pfx_power_star", 950, 240, -30, { displayW: 88, displayH: 84, drift: { dx: -40, dy: 26, dur: 6000 } });
+    this.pfx("pfx_gem_spin", 640, 150, -30, { displayW: 64, displayH: 64, drift: { dx: 30, dy: 20, dur: 4800 } });
   }
 
   /** 10. The Crystal Veil: crystal motes (~45) + large shards (~6) + diagonal light sweeps. (v60: x3) */
@@ -568,6 +672,11 @@ export class AtmosphereManager {
     this.bouncePool(700, GROUND_Y - 12, 280, 60, 0x8ff5ff, 0.12, 0.17);
     this.bouncePool(1060, GROUND_Y - 12, 280, 60, 0xa8ecff, 0.13, 0.18);
     this.floorSheen(0xa8ecff, 0.09, 0.14, 8);
+    // v106 PRUEBA: pixelfx shooting-stars sky + arcane orbs + rune circle.
+    this.pfxSky("pfx_shooting_stars", 0.85);
+    this.pfx("pfx_arcane_orb", 300, 200, -30, { displayW: 136, displayH: 112, drift: { dx: 40, dy: -30, dur: 5500 } });
+    this.pfx("pfx_arcane_orb", 980, 170, -30, { displayW: 136, displayH: 112, drift: { dx: -40, dy: 30, dur: 6200 } });
+    this.pfx("pfx_rune_circle", 640, 425, 20, { displayW: 204, displayH: 150 });
   }
 }
 
