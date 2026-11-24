@@ -230,6 +230,11 @@ El loop toma el PRIMER item de esta lista en cada corrida, lo hace, lo verifica 
 - NOTA: `bg11_sky-v104.jpg` (424,945 B) quedó trackeado en `public/assets/runtime/backdrops/` y viaja dentro del APK como peso muerto (0.4 MB, inofensivo). Candidato a limpieza en una corrida futura — no es bug.
 - APK: `~/workspace/your_files/AngelysWorld-v106-TEST.apk`. PRUEBA. Veredicto en el teléfono pendiente (efectos visibles, rendimiento, y si algún efecto tapa gameplay).
 
+### 23. Limpieza: `bg11_sky-v104.jpg` (0.4 MB) es peso muerto en el APK — PROPUESTO por el loop 2026-11-24, PENDIENTE DE APROBACIÓN
+- El cielo viejo de v104 quedó trackeado en `public/assets/runtime/backdrops/bg11_sky-v104.jpg` (424,945 B) y viaja dentro del APK sin que ningún código lo referencie (el cielo vigente es `bg11_sky.jpg`, MD5 a52ad7249e8ea94be7ece2ff6ef9e306).
+- Alcance: borrar el archivo del repo (git rm), rebuild, APK nuevo. No cambia nada del juego — solo quita 0.4 MB.
+- Estado: propuesto por el loop 2026-11-24 06:18 y 14:18. Nada hecho — espera el "sí" de Angelo o que el loop lo tome como ítem aprobado en una corrida futura.
+
 ## Historial
 
 - 2026-11-08: cola creada. Loop propuesto por Angelo ("loop de arreglar el juego overnight"). Sin correr aún.
