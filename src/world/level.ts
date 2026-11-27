@@ -261,7 +261,12 @@ function buildSide(info: LevelInfo, r: () => number): LevelDef {
       // off-screen and uncollectible. Clamp to y=26: the 34px heart bobs
       // ±8, so 26 keeps its top on-screen, and it still overlaps Angely
       // standing on the wall top (needs y < wallTop + 18; wallTop >= 10).
-      L.hearts.push({ x: wx, y: Math.max(Y + dy - blocks * BLOCK_H - 50, 26) });
+      // Angelo (2026-11-27, item 24): on the dropped 3-2 stack (dy > 0) the
+      // heart sat at the same x as the goal gem, hidden behind it (gem 44x44
+      // at (wx, 15), heart 36x36 at (wx, 26)). Shift the heart 60px right —
+      // clear of the gem (20px gap) and of the wall top (wall spans wx±40),
+      // same y so it still overlaps Angely standing on the wall's right edge.
+      L.hearts.push({ x: wx + (dy > 0 ? 60 : 0), y: Math.max(Y + dy - blocks * BLOCK_H - 50, 26) });
       // Normally the gem rewards the lift ride at the mover's x. For the
       // dropped 3-2 stack (dy > 0) it sits over the stack top instead: at
       // the mover it floated at y = -80 — off-screen and unreachable, and
