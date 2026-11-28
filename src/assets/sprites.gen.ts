@@ -4135,12 +4135,15 @@ export const PROPS = {
   },
   // v95 ch11 underground ceiling face (dirt/stone, 1846x100, tiles
   // vertically below the ground strip at depth 9 — same pattern as the
-  // ch4 terrace face). Not perfectly seamless vertically (wrap diff ~33),
-  // dark stone under dim light reads as rock variation.
+  // ch4 terrace face). v108 item 25: the PNG is now 1846x200 — the 100px
+  // strip plus its vertical mirror — so it tiles seamlessly (mirror join
+  // and wrap both diff 0; the old 100px wrap cut with max diff 203).
+  // tileScaleY = height/faceH = 1, so one tile = 200px of world: same
+  // rock scale as v95, no seams.
   "ground_11_face": {
     "file": "assets/runtime/props/ground_11_face.png",
     "width": 1846,
-    "height": 100,
+    "height": 200,
     "surface": 0.0
   },
   "plat_l_10": {
