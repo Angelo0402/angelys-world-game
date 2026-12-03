@@ -371,7 +371,16 @@ export class Player {
     }
 
     if (this.state === "hurt" && time > this.stateUntil) this.state = "normal";
-    if (this.state === "attack" && time > this.stateUntil) this.state = "normal";
+    // Item 30 (2026-12-03): a frame hitch can run the attack clock (hammer
+    // 850ms) past the smash anim's release frame (12/24) — the strike then
+    // never fires and the swing whiffs. On expiry, run attackUpdate once so
+    // a strike already past its windup still lands; it no-ops while still
+    // in windup, once already fired, or during the special (shotFired
+    // preset true). Sword only fires inside its strike window.
+    if (this.state === "attack" && time > this.stateUntil) {
+      this.attackUpdate(time);
+      this.state = "normal";
+    }
 
     // --- Ladder (PRUEBA ch11) ---
     // Climbing: gravity off, up/down moves her along the ladder, JUMP lets
