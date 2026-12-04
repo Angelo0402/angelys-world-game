@@ -251,7 +251,13 @@ function buildSide(info: LevelInfo, r: () => number): LevelDef {
       // with its top at y=0 — the run-mode camera is bounds-clamped at
       // scrollY 0, so Angely standing on it was cut off entirely (visual
       // top -117). 5-1 only: 4 blocks. Every other lift keeps 5.
-      const blocks = info.index === 8 ? 4 : 5;
+      // Angelo (2026-12-04, item 32): 10-1's lift wall (index 18) sat 5
+      // blocks high with its top at y=10 — the heart clamped to y=26 sat
+      // 16px INSIDE the top block, and Angely standing there showed only
+      // 10px of feet. 10-1 joins 5-1 at 4 blocks: wall top y=80, heart
+      // floats 50px above it like the other lift hearts, and the mover
+      // still tops 4px above the wall (y=76) so the landing holds.
+      const blocks = info.index === 8 || info.index === 18 ? 4 : 5;
       const wx = x + 640;
       L.walls.push({ x: wx, y: Y + dy, blocks });
       const lx = wx - BLOCK_W / 2 - 74;
