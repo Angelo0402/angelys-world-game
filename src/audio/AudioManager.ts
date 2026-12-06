@@ -212,18 +212,32 @@ class AudioManagerImpl {
     updateSave({ sfx: on });
   }
 
+  /** F4: menu volume dial — persisted music level (0..1), default 0.05
+   *  (the v89 mix Angelo chose). Applies live to the music bus and to
+   *  file-based music; the MUSIC on/off toggle still gates it to 0. */
+  get musicVolume() {
+    return loadSave().musicVol;
+  }
+  setMusicVolume(v: number) {
+    const vol = Math.max(0, Math.min(1, v));
+    updateSave({ musicVol: vol });
+    if (this.musicBus && this.ctx) this.musicBus.gain.setTargetAtTime(this.musicOn ? this.musicLevel() : 0, this.ctx.currentTime, 0.1);
+    if (this.fileMusic) (this.fileMusic as Phaser.Sound.WebAudioSound).setVolume?.((this.ducked ? 0.35 : 1) * vol);
+  }
+
   duck(on: boolean) {
     this.ducked = on;
     if (this.musicBus && this.ctx && this.musicOn) {
       this.musicBus.gain.setTargetAtTime(this.musicLevel(), this.ctx.currentTime, 0.25);
     }
-    if (this.fileMusic) (this.fileMusic as Phaser.Sound.WebAudioSound).setVolume?.(on ? 0.35 : 1);
+    if (this.fileMusic) (this.fileMusic as Phaser.Sound.WebAudioSound).setVolume?.((on ? 0.35 : 1) * this.musicVolume);
   }
 
   /** Mix v89 (Angelo 2026-11-14): music 5 (0.05) — barely there, the
-   *  per-chapter ambient (0.75) carries the scene. Was 0.5. */
+   *  per-chapter ambient (0.75) carries the scene. F4: the 0.05 is now the
+   *  saved default the menu dial starts from, not a hardcoded level. */
   private musicLevel() {
-    return (this.ducked ? 0.35 : 1) * 0.05;
+    return (this.ducked ? 0.35 : 1) * this.musicVolume;
   }
 
   /** Mix v89 (Angelo 2026-11-14): Angely's voice at 50 — present but
@@ -442,7 +456,7 @@ class AudioManagerImpl {
     this.stopMusic();
     this.current = track;
     if (AUDIO_FILES[track] && this.game?.cache.audio.exists(track)) {
-      this.fileMusic = this.game.sound.add(track, { loop: SONGS[track].loop, volume: this.ducked ? 0.35 : 1 });
+      this.fileMusic = this.game.sound.add(track, { loop: SONGS[track].loop, volume: (this.ducked ? 0.35 : 1) * this.musicVolume });
       (this.fileMusic as Phaser.Sound.WebAudioSound).setMute?.(!this.musicOn);
       this.fileMusic.play();
       return;

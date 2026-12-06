@@ -3,6 +3,7 @@ import { Audio } from "../audio/AudioManager";
 import { CHAPTERS, FONT, GAME_H, GAME_W, levelLabel, levelsOf, type ChapterId } from "../config";
 import { loadSave, updateSave } from "../save";
 import { Button, titleText } from "../ui/Button";
+import { VolumeDial } from "../ui/VolumeDial";
 import { coverImage, requestFullscreenLandscape, useTouchUi } from "../ui/screen";
 import { fitCamera } from "../render";
 import { Gamepad } from "../input/gamepad";
@@ -163,7 +164,12 @@ export class TitleScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
     this.tweens.add({ targets: hint, alpha: 1, duration: 500, delay: 1300 });
 
-    const menu = new PadMenu(this, [play]);
+    // F4 (PRUEBA): music volume dial, top-right. The title music is
+    // playing, so dragging it changes what he hears immediately; the value
+    // persists in the save (musicVol, default 5% = the v89 mix). The −/+
+    // buttons join the PadMenu nav so gamepad can adjust too.
+    const dial = new VolumeDial(this, GAME_W - 245, 30);
+    const menu = new PadMenu(this, [play, dial.minus, dial.plus]);
   }
 
   private showChapterSelect() {

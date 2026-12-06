@@ -19,9 +19,11 @@ interface SaveData {
   introSeen: boolean;
   music: boolean;
   sfx: boolean;
+  /** Music volume 0..1 (F4: menu dial; default 0.05 = the v89 mix Angelo chose). */
+  musicVol: number;
 }
 
-const DEFAULTS: SaveData = { level: LAST_LEVEL, chapterLayoutVersion: CHAPTER_LAYOUT_VERSION, weapons: ["sword", "bow", "hammer", "wand", "ray"], cleared: false, finaleSeen: false, coins: 0, introSeen: false, music: true, sfx: true };
+const DEFAULTS: SaveData = { level: LAST_LEVEL, chapterLayoutVersion: CHAPTER_LAYOUT_VERSION, weapons: ["sword", "bow", "hammer", "wand", "ray"], cleared: false, finaleSeen: false, coins: 0, introSeen: false, music: true, sfx: true, musicVol: 0.05 };
 
 let cache: SaveData | null = null;
 
@@ -33,6 +35,7 @@ function normalize(out: SaveData): SaveData {
     coins: Number.isFinite(out.coins) ? Math.max(0, Math.floor(out.coins)) : 0,
     finaleSeen: out.finaleSeen === true,
     introSeen: out.introSeen === true,
+    musicVol: Number.isFinite(out.musicVol) ? Math.max(0, Math.min(1, out.musicVol)) : 0.05,
   };
 }
 

@@ -15,13 +15,14 @@ interface Wall {
   broken: boolean;
   /** Breakable walls announce themselves with a voice bark, once each. */
   barked?: boolean;
-  /** Hammer hits landed (breakable walls only). Breaks at def.hits ?? 3. */
+  /** Hammer hits landed (breakable walls only). F2: one hit breaks one block
+   *  off the top; the wall is gone when `parts` is empty. */
   hits: number;
   /** Pulsing gold glint overlay, alive until the first hit. */
   glint?: Phaser.GameObjects.Graphics;
   glintTween?: Phaser.Tweens.Tween;
   /** v79: per-block crack/shard overlays (non-breakable walls only). Kept
-   *  OUT of `parts` — wallHit/breakWall call setTexture on parts. */
+   *  OUT of `parts` — breakOneBlock calls setTexture on the parts left. */
   dressing?: Phaser.GameObjects.Graphics[];
 }
 
@@ -613,7 +614,7 @@ export class Mechanics {
   /** Walkable tops for drop shadows. */
   surfaces(): Surface[] {
     const out: Surface[] = [];
-    for (const w of this.walls) if (!w.broken && !w.def.hang) out.push({ x0: w.def.x - BLOCK_W / 2, x1: w.def.x + BLOCK_W / 2, y: w.def.y - w.def.blocks * BLOCK_H });
+    for (const w of this.walls) if (!w.broken && !w.def.hang) out.push({ x0: w.def.x - BLOCK_W / 2, x1: w.def.x + BLOCK_W / 2, y: w.def.y - w.parts.length * BLOCK_H });
     for (const c of this.crates) out.push({ x0: c.body.left, x1: c.body.right, y: c.body.top });
     for (const m of this.movers) out.push({ x0: m.body.left, x1: m.body.right, y: m.body.top });
     for (const c of this.crumbles) if (c.state !== "gone") out.push({ x0: c.x - 44, x1: c.x + 44, y: c.y });
@@ -634,41 +635,76 @@ export class Mechanics {
 
   // ---------------------------------------------------------------- weapons
 
-  /** Hammer impact: cracked walls take hits; they break at def.hits ?? 3. */
+  /** Hammer impact: one hit breaks ONE block off the top of a cracked wall
+   *  (F2 PRUEBA — was: the whole column at def.hits ?? 3). The column
+   *  shrinks block by block; at 2 blocks (140px) it is jumpable (jump peaks
+   *  ~165px), and the gem behind it flies to the player only when the last
+   *  block breaks. */
   hammerAt(r: Phaser.Geom.Rectangle) {
     let hit = false;
     for (const w of this.walls) {
       if (w.broken || !w.def.breakable) continue;
-      const wr = new Phaser.Geom.Rectangle(w.def.x - BLOCK_W / 2 - 20, w.def.y - w.def.blocks * BLOCK_H, BLOCK_W + 40, w.def.blocks * BLOCK_H);
+      const h = w.parts.length * BLOCK_H;
+      const top = w.def.hang ? w.def.y : w.def.y - h;
+      const wr = new Phaser.Geom.Rectangle(w.def.x - BLOCK_W / 2 - 20, top, BLOCK_W + 40, h);
       if (Phaser.Geom.Rectangle.Overlaps(r, wr)) {
         hit = true;
-        w.hits++;
-        const maxHits = w.def.hits ?? 3;
-        if (w.hits >= maxHits) this.breakWall(w);
-        else this.wallHit(w, r, wr, maxHits);
+        this.breakOneBlock(w, r);
       }
     }
     return hit;
   }
 
-  /** Non-breaking hammer hit: tok, shake, chips, heavier cracks, bounce. */
-  private wallHit(w: Wall, r: Phaser.Geom.Rectangle, wr: Phaser.Geom.Rectangle, maxHits: number) {
-    const ix = Phaser.Math.Clamp((r.left + r.right) / 2, wr.left, wr.right);
-    const iy = Phaser.Math.Clamp((r.top + r.bottom) / 2, wr.top, wr.bottom);
+  /** F2 (PRUEBA): break the top remaining block off a cracked wall — the
+   *  tilemap removeTileAt equivalent (this engine has no tilemap; walls are
+   *  data-driven columns). The block flies off as debris (chunks + dust +
+   *  sparks, same treatment as the old whole-column break), the physics
+   *  body shrinks to the blocks still standing, and the survivors advance
+   *  one crack stage. No new art: wallblock_* stages + chunks + fx only. */
+  private breakOneBlock(w: Wall, r: Phaser.Geom.Rectangle) {
+    const dir = w.def.hang ? 1 : -1;
+    const top = w.parts.pop() as Phaser.GameObjects.Image | undefined;
+    if (!top) return;
+    w.hits++;
+    const remaining = w.parts.length;
+    const blockY = top.y;
+    // Impact point: hammer rect clamped onto the broken block.
+    const ix = Phaser.Math.Clamp((r.left + r.right) / 2, w.def.x - BLOCK_W / 2, w.def.x + BLOCK_W / 2);
     Audio.sfx("tok");
-    const almost = w.hits === maxHits - 1;
-    if (almost) Audio.sfx("crunch");
-    this.scene.cameras.main.shake(almost ? 200 : 120, almost ? 0.01 : 0.006);
-    this.scene.fx("fx_dust", "puff", ix, iy, 0.3);
-    for (let i = 0; i < 3; i++) this.scene.fx("fx_spark", "hit", ix + Phaser.Math.Between(-14, 14), iy + Phaser.Math.Between(-14, 14), 0.22, 0xffc35a);
-    // Baked crack stage: hit 1 -> cracked sprite, hit 2 -> heavily cracked.
-    const stage = WALLBLOCK_STAGE[Math.min(w.hits, WALLBLOCK_STAGE.length - 1)];
-    for (const p of w.parts) (p as Phaser.GameObjects.Image).setTexture(stage);
-    // Impact compress: the whole block visibly shudders (scale pulse, yoyo
-    // back to its real scale). No new art needed.
-    for (const p of w.parts) {
-      const o = p as Phaser.GameObjects.Image;
-      this.scene.tweens.add({ targets: o, scaleX: o.scaleX * 1.04, scaleY: o.scaleY * 0.96, duration: 80, yoyo: true });
+    if (remaining === 1) Audio.sfx("crunch");
+    this.scene.cameras.main.shake(remaining === 0 ? 260 : 120, remaining === 0 ? 0.012 : 0.006);
+    this.scene.fx("fx_dust", "puff", ix, blockY, 0.35);
+    for (let i = 0; i < 3; i++) this.scene.fx("fx_spark", "hit", ix + Phaser.Math.Between(-14, 14), blockY + Phaser.Math.Between(-14, 14), 0.22, 0xffc35a);
+    // The block itself flies off as debris (v63 beat-on-the-ground: fly
+    // first, fade after a 350ms delay over 650ms, ~1.0s visible).
+    const dirX = this.scene.player.x < w.def.x ? 1 : -1;
+    this.scene.tweens.add({
+      targets: top,
+      x: top.x + dirX * Phaser.Math.Between(80, 260),
+      y: w.def.y + 40 + Phaser.Math.Between(0, 60),
+      angle: dirX * Phaser.Math.Between(90, 300),
+      duration: 450,
+      ease: "Quad.in",
+    });
+    this.scene.tweens.add({ targets: top, alpha: 0, delay: 350, duration: 650, onComplete: () => top.destroy() });
+    // Rubble chunks burst out of the broken block.
+    for (let k = 0; k < 2; k++) {
+      const key = `wallblock_chunk${Phaser.Math.Between(0, WALLBLOCK_CHUNKS - 1)}`;
+      if (!this.scene.textures.exists(key)) continue;
+      const c = this.scene.add.image(w.def.x + Phaser.Math.Between(-20, 20), blockY, key).setDepth(13.2);
+      // v63: ch4 rubble reads as ice too (same 0xdfe9ff tint as the wall parts).
+      if (this.chapter.id === 4) c.setTint(0xdfe9ff);
+      const srcImg = this.scene.textures.get(key).getSourceImage() as HTMLImageElement;
+      c.setScale(54 / Math.max(srcImg.width, srcImg.height));
+      this.scene.tweens.add({
+        targets: c,
+        x: c.x + dirX * Phaser.Math.Between(40, 200),
+        y: blockY + 50 + Phaser.Math.Between(0, 70),
+        angle: dirX * Phaser.Math.Between(90, 300),
+        duration: 450 + k * 60,
+        ease: "Quad.in",
+      });
+      this.scene.tweens.add({ targets: c, alpha: 0, delay: 350, duration: 650, onComplete: () => c.destroy() });
     }
     // First hit kills the gold glint; the secret is out.
     if (w.hits === 1 && w.glint) {
@@ -676,8 +712,26 @@ export class Mechanics {
       w.glint.destroy();
       w.glint = undefined;
     }
-    // Hammer bounces off the wall, away from it.
-    this.scene.player.applyRecoil(this.scene.player.facing);
+    // Survivors advance one crack stage: hit 1 -> cracked, hit 2+ -> heavy.
+    const stage = WALLBLOCK_STAGE[Math.min(w.hits, WALLBLOCK_STAGE.length - 1)];
+    for (const p of w.parts) (p as Phaser.GameObjects.Image).setTexture(stage);
+    // Shrink the physics body to the blocks still standing.
+    w.body.destroy();
+    if (remaining === 0) {
+      w.broken = true;
+      this.wallGroup.refresh();
+      Audio.sfx("wall_break");
+      this.scene.fx("fx_dust", "puff", w.def.x - 40, w.def.y, 0.4);
+      this.scene.fx("fx_dust", "puff", w.def.x + 40, w.def.y, 0.4);
+      // Payoff: the gem behind the wall flies to the player.
+      this.scene.flyGemToPlayer(w.def.x, w.def.y - (w.def.blocks * BLOCK_H) / 2);
+      return;
+    }
+    const h = remaining * BLOCK_H;
+    const body = this.scene.add.rectangle(w.def.x, w.def.y + (dir * h) / 2, BLOCK_W, h).setVisible(false);
+    this.wallGroup.add(body);
+    w.body = body;
+    this.wallGroup.refresh();
   }
 
   /** Sword against a cracked wall just clinks. */
@@ -695,76 +749,6 @@ export class Mechanics {
       }
     }
     return false;
-  }
-
-  private breakWall(w: Wall) {
-    w.broken = true;
-    w.body.destroy();
-    this.wallGroup.refresh();
-    // The glint does not fly off with the blocks.
-    w.glintTween?.stop();
-    w.glint?.destroy();
-    Audio.sfx("wall_break");
-    this.scene.cameras.main.shake(260, 0.012);
-    this.scene.fx("fx_dust", "puff", w.def.x - 40, w.def.y, 0.4);
-    this.scene.fx("fx_dust", "puff", w.def.x + 40, w.def.y, 0.4);
-    const dir = this.scene.player.x < w.def.x ? 1 : -1;
-    // v63: debris gets a beat on the ground first. The fly/land tween runs
-    // on its own (~450ms); the alpha fade is a separate tween that starts
-    // after a 350ms delay and takes 650ms, so pieces stay visible ~1.0s
-    // before destroy (was: fading from the first frame over 700+i*40ms).
-    w.parts.forEach((p, i) => {
-      const o = p as Phaser.GameObjects.Image;
-      this.scene.tweens.add({
-        targets: o,
-        x: o.x + dir * Phaser.Math.Between(80, 260),
-        y: w.def.y + 40 + Phaser.Math.Between(0, 60),
-        angle: dir * Phaser.Math.Between(90, 300),
-        duration: 450 + i * 40,
-        ease: "Quad.in",
-      });
-      this.scene.tweens.add({
-        targets: o,
-        alpha: 0,
-        delay: 350,
-        duration: 650,
-        onComplete: () => o.destroy(),
-      });
-    });
-    // Rubble chunks (approved sprites) burst out alongside the flying blocks.
-    const dir2 = dir;
-    for (let i = 0; i < w.def.blocks; i++) {
-      for (let k = 0; k < 2; k++) {
-        const key = `wallblock_chunk${Phaser.Math.Between(0, WALLBLOCK_CHUNKS - 1)}`;
-        if (!this.scene.textures.exists(key)) continue;
-        const by = w.def.y - i * BLOCK_H;
-        const c = this.scene.add.image(w.def.x + Phaser.Math.Between(-20, 20), by, key).setDepth(13.2);
-        // v63: ch4 rubble reads as ice too (same 0xdfe9ff tint as the wall parts).
-        if (this.chapter.id === 4) c.setTint(0xdfe9ff);
-        const srcImg = this.scene.textures.get(key).getSourceImage() as HTMLImageElement;
-        c.setScale(54 / Math.max(srcImg.width, srcImg.height));
-        // v63: same beat-on-the-ground treatment as the wall parts — fly
-        // first, fade after a 350ms delay over 650ms (~1.0s visible).
-        this.scene.tweens.add({
-          targets: c,
-          x: c.x + dir2 * Phaser.Math.Between(40, 200),
-          y: by + 50 + Phaser.Math.Between(0, 70),
-          angle: dir2 * Phaser.Math.Between(90, 300),
-          duration: 450 + i * 40 + k * 60,
-          ease: "Quad.in",
-        });
-        this.scene.tweens.add({
-          targets: c,
-          alpha: 0,
-          delay: 350,
-          duration: 650,
-          onComplete: () => c.destroy(),
-        });
-      }
-    }
-    for (let i = 0; i < w.def.blocks; i++) this.scene.fx("fx_dust", "puff", w.def.x + Phaser.Math.Between(-30, 30), w.def.y - i * BLOCK_H, 0.45);
-    // Payoff: the gem behind the wall flies to the player.
-    this.scene.flyGemToPlayer(w.def.x, w.def.y - (w.def.blocks * BLOCK_H) / 2);
   }
 
   /** Arrow vs star targets. Returns true if one was hit. */

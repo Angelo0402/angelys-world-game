@@ -26,8 +26,6 @@ export interface WallDef {
   blocks: number;
   breakable?: boolean;
   hang?: boolean;
-  /** Hammer hits to break a breakable wall (default 3). */
-  hits?: number;
 }
 
 /** One-way platform shuttling between two points (top surface coordinates). */
@@ -404,9 +402,10 @@ function buildGraveyard(info: LevelInfo, _r: () => number): LevelDef {
     // Surface A: graves, a chest, first gems, checkpoint 1.
     g(-200, 5960, GY_SURF);
     // The floor plug: a cracked 2-block wall filling an 80px gap in the
-    // surface floor (5960..6040). 3 hammer hits break it and Angely drops
-    // through the hole she just made. Jumping over it also works (shortcut).
-    L.walls.push({ x: 6000, y: GY_SURF, blocks: 2, breakable: true, hits: 3 });
+    // surface floor (5960..6040). F2: one hammer hit breaks one block, so
+    // the plug opens in 2 hits (was: 3 hits for the whole plug at once).
+    // Jumping over it also works (shortcut).
+    L.walls.push({ x: 6000, y: GY_SURF, blocks: 2, breakable: true });
     L.downArrow = { x: 6000, y: GY_SURF - 170 };
     // Underground second half: starts under the plug gap so any fall through
     // the hole lands on it. Skeleton/ghost spawns land here via groundAt.
