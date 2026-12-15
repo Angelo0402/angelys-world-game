@@ -149,6 +149,11 @@ export class GameScene extends Phaser.Scene {
    * Shown ONLY while the camera is underground; the surface layers hide. */
   private under!: Phaser.GameObjects.Image;
   private underFg!: Phaser.GameObjects.Image;
+  /** Fase 1 fluidez PRUEBA (Angelo 2026-12-15, piloto 1-1 SOLO): parallax
+   *  mid/fore code-drawn + camera look-ahead. Other levels untouched. */
+  private pilotMid?: Phaser.GameObjects.TileSprite;
+  private pilotFore?: Phaser.GameObjects.TileSprite;
+  private camOffset = { x: 0, y: 60 };
   private look?: DioramaLook;
   private hearts: Pickup[] = [];
   private seenTypes = new Set<string>();
@@ -241,6 +246,9 @@ export class GameScene extends Phaser.Scene {
     this.checkpoints = [];
     this.platformTops = [];
     this.look = undefined;
+    this.pilotMid = undefined;
+    this.pilotFore = undefined;
+    this.camOffset = { x: 0, y: 60 };
     this.swordStone = undefined;
     this.weaponPickup = undefined;
     this.boss = undefined;
@@ -516,6 +524,47 @@ export class GameScene extends Phaser.Scene {
     if (this.chapter.id === 6) this.far.setTint(0xaebbe0);
         // DioramaLook disabled: it was causing a black horizontal bar across the screen.
     // this.look = new DioramaLook(this, this.far, this.chapter);
+    if (this.info.index === 0) this.buildPilotParallax();
+  }
+
+  /** Fase 1 PRUEBA piloto 1-1: two code-drawn silhouette layers over bg1
+   *  (far = existing bg1 drift, mid 0.35, fore 0.65 — both BEHIND gameplay,
+   *  depths -80/-40 like bg11, so blocks/Angely are never covered). */
+  private buildPilotParallax() {
+    if (!this.textures.exists("pilot_mid")) {
+      const g = this.add.graphics();
+      g.fillStyle(0x3a8a68, 0.16);
+      g.fillEllipse(160, 300, 520, 220); g.fillEllipse(560, 320, 560, 240); g.fillEllipse(920, 300, 480, 210);
+      g.fillRect(0, 300, 1024, 60);
+      g.fillStyle(0x2f7a58, 0.20);
+      for (const x of [90, 330, 640, 880]) { g.fillRect(x - 7, 190, 14, 90); g.fillCircle(x, 165, 52); g.fillCircle(x - 38, 195, 36); g.fillCircle(x + 38, 195, 36); }
+      g.generateTexture("pilot_mid", 1024, 360); g.destroy();
+    }
+    if (!this.textures.exists("pilot_fore")) {
+      const g = this.add.graphics();
+      g.fillStyle(0x1c5238, 0.26);
+      g.fillEllipse(120, 190, 420, 150); g.fillEllipse(520, 205, 480, 165); g.fillEllipse(900, 190, 400, 145);
+      g.fillRect(0, 190, 1024, 50);
+      g.fillStyle(0x256b47, 0.30);
+      for (let x = 24; x < 1024; x += 64) g.fillTriangle(x, 150, x + 10, 108, x + 20, 150);
+      g.generateTexture("pilot_fore", 1024, 240); g.destroy();
+    }
+    this.pilotMid = this.add.tileSprite(0, 0, GAME_W, 360, "pilot_mid").setOrigin(0).setDepth(-80);
+    this.pilotFore = this.add.tileSprite(0, 0, GAME_W, 240, "pilot_fore").setOrigin(0).setDepth(-40);
+  }
+
+  /** Fase 1 PRUEBA piloto 1-1: camera looks where Angely goes — horizontal
+   *  look-ahead from velocity, vertical anticipation on falls (and a slight
+   *  lift on jumps). Offset eases, never snaps. Physics/Angely untouched. */
+  private updatePilotCamera(delta: number) {
+    if (this.info.index !== 0 || !this.player) return;
+    const v = this.player.body.velocity;
+    const tx = Phaser.Math.Clamp(v.x * 0.38, -150, 150);
+    const ty = v.y > 320 ? 60 + Math.min(95, (v.y - 320) * 0.11) : v.y < -320 ? 18 : 60;
+    const k = 1 - Math.exp(-delta / 220);
+    this.camOffset.x += (tx - this.camOffset.x) * k;
+    this.camOffset.y += (ty - this.camOffset.y) * k;
+    this.cameras.main.setFollowOffset(this.camOffset.x, this.camOffset.y);
   }
 
   /** Keeps screen-fixed layers in world space so they follow the zoomed camera exactly. */
@@ -549,6 +598,14 @@ export class GameScene extends Phaser.Scene {
       }
     } else {
       this.far.setPosition(view.x - (this.far.displayWidth - GAME_W) * t, view.y - extra * ty);
+      // Fase 1 PRUEBA piloto 1-1: mid/fore pinned to the view, texture
+      // offset at 0.35/0.65 of camera travel = the parallax depth cue.
+      if (this.pilotMid && this.pilotFore) {
+        this.pilotMid.setPosition(view.x, view.y + GAME_H - 360);
+        this.pilotMid.tilePositionX = view.x * 0.35;
+        this.pilotFore.setPosition(view.x, view.y + GAME_H - 240);
+        this.pilotFore.tilePositionX = view.x * 0.65;
+      }
     }
     this.atmosphere?.place(view);
     this.water?.setPosition(view.x, view.y);
@@ -1014,6 +1071,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.pushing = this.mech.pushCheck(this.player, input.axis);
     this.player.update(time, delta, input);
+    this.updatePilotCamera(delta);
     const shield = this.player.shieldLeft() > 0 ? Math.ceil(this.player.shieldLeft() / 1000) : 0;
     if (shield !== this.shieldShown) {
       this.shieldShown = shield;
