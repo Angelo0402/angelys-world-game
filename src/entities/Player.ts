@@ -177,11 +177,29 @@ export class Player {
   private lastWalkDust = 0;
   private recoilVx = 0;
   private recoilUntil = 0;
+  /** Fase 2 fluidez (Angelo 2026-12-15): double-tap dash burst + wall-jump.
+   *  Additive velocity like recoil — sprite, size and base physics untouched. */
+  private dashVx = 0;
+  private dashUntil = 0;
+  private wallJumpUntil = 0;
 
   /** Slight bounce-back when a melee hit lands (game feel). */
   applyRecoil(attackDir: 1 | -1): void {
     this.recoilVx = -attackDir * 170;
     this.recoilUntil = this.scene.time.now + 120;
+  }
+
+  /** Fase 2 dash: short horizontal burst in the tapped direction. */
+  startDash(dir: 1 | -1, time: number): void {
+    this.dashVx = dir * 430;
+    this.dashUntil = time + 210;
+    this.body.setVelocityX(dir * 720);
+    this.facing = dir;
+    Audio.sfx("jump");
+  }
+
+  get dashing(): boolean {
+    return this.scene.time.now < this.dashUntil;
   }
 
   constructor(scene: GameScene, x: number, y: number) {
@@ -489,7 +507,7 @@ export class Player {
       // physics keeps running, so a held UP with a sideways thumb tilt
       // used to walk her off the ledge mid-crouch.
       const axis = time < this.climbCrouchUntil ? 0 : input.axis;
-      const target = axis * speed + (time < this.recoilUntil ? this.recoilVx : 0);
+      const target = axis * speed + (time < this.recoilUntil ? this.recoilVx : 0) + (time < this.dashUntil ? this.dashVx : 0);
       const vx = body.velocity.x;
       const braking = target === 0 || Math.sign(target) !== Math.sign(vx);
       const accel = !grounded ? AIR_ACCEL : braking ? GROUND_DECEL * this.grip : GROUND_ACCEL * Math.max(0.45, this.grip);
@@ -513,7 +531,23 @@ export class Player {
         return;
       }
       const canJump = time - this.lastGrounded < COYOTE_MS;
-      if (time - this.jumpBufferedAt < BUFFER_MS && canJump) {
+      // Fase 2 wall-jump: airborne against a wall + JUMP = kick off it.
+      // Never from the ground (normal jump owns that), never while climbing
+      // (ladder branch returns earlier), small cooldown so one press = one kick.
+      const wallDir = body.blocked.left ? 1 : body.blocked.right ? -1 : 0;
+      if (!grounded && !canJump && wallDir !== 0 && time - this.jumpBufferedAt < BUFFER_MS && time > this.wallJumpUntil && this.state === "normal") {
+        this.wallJumpUntil = time + 280;
+        this.jumpBufferedAt = -1000;
+        this.recoilVx = wallDir * 330;
+        this.recoilUntil = time + 230;
+        this.facing = wallDir as 1 | -1;
+        body.setVelocityY(-780);
+        this.jumpStart = time;
+        this.jumpCut = false;
+        this.motion.jump(time);
+        Audio.sfx("jump");
+        this.scene.fx("fx_dust", "puff", this.x - wallDir * 24, body.center.y, 0.18);
+      } else if (time - this.jumpBufferedAt < BUFFER_MS && canJump) {
         // Instant jump (v78, like v76): launch on the press, no wind-up.
         this.launchJump(time);
       }

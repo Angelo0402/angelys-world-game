@@ -34,7 +34,7 @@ export class SplashScene extends Phaser.Scene {
               : "Reach the portal";
     const goal = info.boss
       ? info.chapter === 10 ? "Face the Crystal Veil and free Angelo" : "Face Queen Umbra and bring the light back to every world"
-      : `${info.weapon ? `Find the ${WEAPON_NAMES[info.weapon]}  •  ` : ""}${what}  •  ${info.tip}`;
+      : `${info.weapon ? `Find the ${WEAPON_NAMES[info.weapon]}  •  ` : ""}${what}  •  ${info.tip}${info.mode === "swim" ? "" : "  •  Double-tap ◀ ▶ to dash, jump at a wall to wall-jump"}`;
     this.add
       .text(GAME_W / 2, GAME_H - 70, goal, { fontFamily: FONT, fontSize: "19px", color: "#fff4d6", stroke: "#2a1640", strokeThickness: 4, align: "center", wordWrap: { width: GAME_W - 120 } })
       .setOrigin(0.5);

@@ -33,6 +33,9 @@ const BG11_FILES: Record<string, string> = {
   // opaque but stays PNG to avoid a lossy re-encode of approved art.
   bg11_underworld: "assets/runtime/backdrops/bg11_underworld.png",
   bg11_underworld_fg: "assets/runtime/backdrops/bg11_underworld_fg.png",
+  // splash11 (2026-12-15): ch11 own loading/thumbnail (bg11_sky + fg band),
+  // replaces the splash10 placeholder Angelo flagged.
+  splash11: "assets/runtime/backdrops/splash11.jpg",
 };
 
 // ch11 chest + coin (v93, approved 2026-11-15): real ChatGPT art, replacing

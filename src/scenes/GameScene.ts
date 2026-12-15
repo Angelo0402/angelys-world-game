@@ -149,11 +149,17 @@ export class GameScene extends Phaser.Scene {
    * Shown ONLY while the camera is underground; the surface layers hide. */
   private under!: Phaser.GameObjects.Image;
   private underFg!: Phaser.GameObjects.Image;
-  /** Fase 1 fluidez PRUEBA (Angelo 2026-12-15, piloto 1-1 SOLO): parallax
-   *  mid/fore code-drawn + camera look-ahead. Other levels untouched. */
+  /** Fluidez (Angelo 2026-12-15): Fase 1 piloto 1-1 aprobado en feel;
+   *  ahora TODOS los niveles — parallax detallado (recortes reales del bg
+   *  del capítulo, nunca faded) + cámara look-ahead. Ch11 ya trae sus 3
+   *  capas propias. Fase 2: dash doble-toque (ver update). */
   private pilotMid?: Phaser.GameObjects.TileSprite;
   private pilotFore?: Phaser.GameObjects.TileSprite;
   private camOffset = { x: 0, y: 60 };
+  private prevAxisSign = 0;
+  private lastTapSign = 0;
+  private lastTapAt = -1000;
+  private dashReadyAt = 0;
   private look?: DioramaLook;
   private hearts: Pickup[] = [];
   private seenTypes = new Set<string>();
@@ -249,6 +255,10 @@ export class GameScene extends Phaser.Scene {
     this.pilotMid = undefined;
     this.pilotFore = undefined;
     this.camOffset = { x: 0, y: 60 };
+    this.prevAxisSign = 0;
+    this.lastTapSign = 0;
+    this.lastTapAt = -1000;
+    this.dashReadyAt = 0;
     this.swordStone = undefined;
     this.weaponPickup = undefined;
     this.boss = undefined;
@@ -524,21 +534,25 @@ export class GameScene extends Phaser.Scene {
     if (this.chapter.id === 6) this.far.setTint(0xaebbe0);
         // DioramaLook disabled: it was causing a black horizontal bar across the screen.
     // this.look = new DioramaLook(this, this.far, this.chapter);
-    if (this.info.index === 0) this.buildPilotParallax();
+    this.buildPilotParallax();
   }
 
-  /** Fase 1 PRUEBA piloto 1-1: two code-drawn silhouette layers over bg1
-   *  (far = existing bg1 drift, mid 0.35, fore 0.65 — both BEHIND gameplay,
-   *  depths -80/-40 like bg11, so blocks/Angely are never covered). */
+  /** Fluidez parallax (capítulos 1-10; ch11 trae las suyas): mid 0.35 /
+   *  fore 0.65 BEHIND gameplay, depths -80/-40 like bg11, so blocks and
+   *  Angely are never covered. */
   private buildPilotParallax() {
-    // Angelo 2026-12-15: faded code silhouettes REJECTED. Layers are now
-    // real crops of bg1 itself (full detail, full opacity; only the top
-    // edge feathered so the band blends into the far layer). Each crop is
-    // mirrored once so the tile seam is invisible.
-    const src = this.textures.get("bg1").getSourceImage() as HTMLImageElement;
-    const make = (key: string, sx: number, sy: number, sw: number, sh: number, feather: number) => {
-      if (this.textures.exists(key)) return;
-      const tex = this.textures.createCanvas(key, sw * 2, sh);
+    // Angelo 2026-12-15: faded code silhouettes REJECTED. Layers are real
+    // crops of the chapter bg itself (full detail, full opacity; only the
+    // top edge feathered so the band blends into the far layer). Each crop
+    // is mirrored once so the tile seam is invisible. Crop bands are
+    // proportional, so every chapter bg (1280x720) gets the same treatment
+    // the 1-1 pilot had: mid = distant scenery band, fore = ground strip.
+    const key = this.chapter.background;
+    const src = this.textures.get(key).getSourceImage() as HTMLImageElement;
+    const W = src.width, H = src.height;
+    const make = (k: string, sx: number, sy: number, sw: number, sh: number, feather: number) => {
+      if (this.textures.exists(k)) return;
+      const tex = this.textures.createCanvas(k, sw * 2, sh);
       if (!tex) return;
       const ctx = tex.getContext();
       ctx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
@@ -552,21 +566,28 @@ export class GameScene extends Phaser.Scene {
       ctx.globalCompositeOperation = "source-over";
       tex.refresh();
     };
-    // mid: distant tree line + waterfall band of bg1; fore: mushroom/grass strip
-    make("pilot_mid2", 140, 320, 1000, 260, 70);
-    make("pilot_fore2", 0, 520, 1280, 200, 55);
-    this.pilotMid = this.add.tileSprite(0, 0, GAME_W, 300, "pilot_mid2").setOrigin(0).setDepth(-80);
-    this.pilotFore = this.add.tileSprite(0, 0, GAME_W, 170, "pilot_fore2").setOrigin(0).setDepth(-40);
+    make(`par_mid_${key}`, Math.round(W * 0.11), Math.round(H * 0.44), Math.round(W * 0.78), Math.round(H * 0.36), 70);
+    make(`par_fore_${key}`, 0, Math.round(H * 0.72), W, Math.round(H * 0.28), 55);
+    this.pilotMid = this.add.tileSprite(0, 0, GAME_W, 300, `par_mid_${key}`).setOrigin(0).setDepth(-80);
+    this.pilotFore = this.add.tileSprite(0, 0, GAME_W, 170, `par_fore_${key}`).setOrigin(0).setDepth(-40);
+    if (this.chapter.id === 6) { this.pilotMid.setTint(0xaebbe0); this.pilotFore.setTint(0xaebbe0); }
   }
 
-  /** Fase 1 PRUEBA piloto 1-1: camera looks where Angely goes — horizontal
-   *  look-ahead from velocity, vertical anticipation on falls (and a slight
-   *  lift on jumps). Offset eases, never snaps. Physics/Angely untouched. */
+  /** Fluidez cámara (todos los niveles): looks where Angely goes —
+   *  horizontal look-ahead from velocity, vertical anticipation on falls
+   *  (slight lift on jumps; climb looks up/down the tower). Offset eases,
+   *  never snaps. Physics/Angely untouched. */
   private updatePilotCamera(delta: number) {
-    if (this.info.index !== 0 || !this.player) return;
+    if (!this.player || this.level.mode === "chase") return;
+    if (this.info.boss && this.info.chapter === 8) return; // fixed arena cam
     const v = this.player.body.velocity;
-    const tx = Phaser.Math.Clamp(v.x * 0.38, -150, 150);
-    const ty = v.y > 320 ? 60 + Math.min(95, (v.y - 320) * 0.11) : v.y < -320 ? 18 : 60;
+    const climb = this.level.mode === "climb";
+    const baseY = climb ? 40 : 60;
+    const maxX = this.info.boss ? 70 : 150;
+    const tx = Phaser.Math.Clamp(v.x * 0.38, -maxX, maxX);
+    const ty = climb
+      ? baseY + Phaser.Math.Clamp(v.y * 0.08, -45, 70)
+      : v.y > 320 ? baseY + Math.min(95, (v.y - 320) * 0.11) : v.y < -320 ? 18 : baseY;
     const k = 1 - Math.exp(-delta / 220);
     this.camOffset.x += (tx - this.camOffset.x) * k;
     this.camOffset.y += (ty - this.camOffset.y) * k;
@@ -604,7 +625,7 @@ export class GameScene extends Phaser.Scene {
       }
     } else {
       this.far.setPosition(view.x - (this.far.displayWidth - GAME_W) * t, view.y - extra * ty);
-      // Fase 1 PRUEBA piloto 1-1: mid/fore pinned to the view, texture
+      // Fluidez parallax: mid/fore pinned to the view, texture
       // offset at 0.35/0.65 of camera travel = the parallax depth cue.
       if (this.pilotMid && this.pilotFore) {
         this.pilotMid.setPosition(view.x, view.y + GAME_H - 300);
@@ -1075,6 +1096,23 @@ export class GameScene extends Phaser.Scene {
     if (input.swapPressed) this.swapWeapon();
     if (input.specialPressed) this.special?.send("TRIGGER");
 
+    // Fase 2 dash: double-tap a direction (joystick/keyboard/gamepad axis
+    // edge) = short burst, 900ms cooldown. Not in swim/boss/cutscene.
+    const axisSign = Math.abs(input.axis) > 0.6 ? Math.sign(input.axis) : 0;
+    if (axisSign !== 0 && this.prevAxisSign === 0) {
+      if (axisSign === this.lastTapSign && time - this.lastTapAt < 450 && time > this.dashReadyAt
+        && !this.cutscene && !this.info.boss && this.level.mode !== "swim" && this.player.alive) {
+        this.dashReadyAt = time + 900;
+        this.player.startDash(axisSign as 1 | -1, time);
+        this.fx("fx_dust", "puff", this.player.x - axisSign * 30, this.player.body.bottom - 10, 0.22);
+        this.lastTapAt = -1000;
+        this.lastTapSign = 0;
+      } else {
+        this.lastTapAt = time;
+        this.lastTapSign = axisSign;
+      }
+    }
+    this.prevAxisSign = axisSign;
     this.player.pushing = this.mech.pushCheck(this.player, input.axis);
     this.player.update(time, delta, input);
     this.updatePilotCamera(delta);

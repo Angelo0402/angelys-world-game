@@ -218,9 +218,11 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
   11: {
     id: 11,
     name: "The Graveyard",
-    // PRUEBA ch11 (2026-11-13): bg11 integrated (Option A, Moonlit Graveyard
-    // Ruins, 3 parallax layers — see BG11_* above). splash10 still PLACEHOLDER.
-    splash: "splash10",
+    // bg11 integrated (Option A, Moonlit Graveyard Ruins, 3 parallax
+    // layers — see BG11_* above). splash11 (2026-12-15, Angelo): own
+    // Graveyard loading/thumbnail composed from bg11_sky + bg11_fg —
+    // no longer the ch10 splash10 duplicate.
+    splash: "splash11",
     background: "bg11_sky",
     music: "music_shadow",
     // PLACEHOLDER ch11 — Angelo delivers zombie/skeleton/bat sprites. Skeleton + ghost are existing types reused as stand-ins.
