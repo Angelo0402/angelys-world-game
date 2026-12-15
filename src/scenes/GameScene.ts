@@ -531,26 +531,32 @@ export class GameScene extends Phaser.Scene {
    *  (far = existing bg1 drift, mid 0.35, fore 0.65 — both BEHIND gameplay,
    *  depths -80/-40 like bg11, so blocks/Angely are never covered). */
   private buildPilotParallax() {
-    if (!this.textures.exists("pilot_mid")) {
-      const g = this.add.graphics();
-      g.fillStyle(0x3a8a68, 0.16);
-      g.fillEllipse(160, 300, 520, 220); g.fillEllipse(560, 320, 560, 240); g.fillEllipse(920, 300, 480, 210);
-      g.fillRect(0, 300, 1024, 60);
-      g.fillStyle(0x2f7a58, 0.20);
-      for (const x of [90, 330, 640, 880]) { g.fillRect(x - 7, 190, 14, 90); g.fillCircle(x, 165, 52); g.fillCircle(x - 38, 195, 36); g.fillCircle(x + 38, 195, 36); }
-      g.generateTexture("pilot_mid", 1024, 360); g.destroy();
-    }
-    if (!this.textures.exists("pilot_fore")) {
-      const g = this.add.graphics();
-      g.fillStyle(0x1c5238, 0.26);
-      g.fillEllipse(120, 190, 420, 150); g.fillEllipse(520, 205, 480, 165); g.fillEllipse(900, 190, 400, 145);
-      g.fillRect(0, 190, 1024, 50);
-      g.fillStyle(0x256b47, 0.30);
-      for (let x = 24; x < 1024; x += 64) g.fillTriangle(x, 150, x + 10, 108, x + 20, 150);
-      g.generateTexture("pilot_fore", 1024, 240); g.destroy();
-    }
-    this.pilotMid = this.add.tileSprite(0, 0, GAME_W, 360, "pilot_mid").setOrigin(0).setDepth(-80);
-    this.pilotFore = this.add.tileSprite(0, 0, GAME_W, 240, "pilot_fore").setOrigin(0).setDepth(-40);
+    // Angelo 2026-12-15: faded code silhouettes REJECTED. Layers are now
+    // real crops of bg1 itself (full detail, full opacity; only the top
+    // edge feathered so the band blends into the far layer). Each crop is
+    // mirrored once so the tile seam is invisible.
+    const src = this.textures.get("bg1").getSourceImage() as HTMLImageElement;
+    const make = (key: string, sx: number, sy: number, sw: number, sh: number, feather: number) => {
+      if (this.textures.exists(key)) return;
+      const tex = this.textures.createCanvas(key, sw * 2, sh);
+      if (!tex) return;
+      const ctx = tex.getContext();
+      ctx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+      ctx.save(); ctx.translate(sw * 2, 0); ctx.scale(-1, 1);
+      ctx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh); ctx.restore();
+      const grad = ctx.createLinearGradient(0, 0, 0, feather);
+      grad.addColorStop(0, "rgba(0,0,0,0)"); grad.addColorStop(1, "rgba(0,0,0,1)");
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, sw * 2, feather);
+      ctx.fillStyle = "#000"; ctx.fillRect(0, feather, sw * 2, sh - feather);
+      ctx.globalCompositeOperation = "source-over";
+      tex.refresh();
+    };
+    // mid: distant tree line + waterfall band of bg1; fore: mushroom/grass strip
+    make("pilot_mid2", 140, 320, 1000, 260, 70);
+    make("pilot_fore2", 0, 520, 1280, 200, 55);
+    this.pilotMid = this.add.tileSprite(0, 0, GAME_W, 300, "pilot_mid2").setOrigin(0).setDepth(-80);
+    this.pilotFore = this.add.tileSprite(0, 0, GAME_W, 170, "pilot_fore2").setOrigin(0).setDepth(-40);
   }
 
   /** Fase 1 PRUEBA piloto 1-1: camera looks where Angely goes — horizontal
@@ -601,9 +607,9 @@ export class GameScene extends Phaser.Scene {
       // Fase 1 PRUEBA piloto 1-1: mid/fore pinned to the view, texture
       // offset at 0.35/0.65 of camera travel = the parallax depth cue.
       if (this.pilotMid && this.pilotFore) {
-        this.pilotMid.setPosition(view.x, view.y + GAME_H - 360);
+        this.pilotMid.setPosition(view.x, view.y + GAME_H - 300);
         this.pilotMid.tilePositionX = view.x * 0.35;
-        this.pilotFore.setPosition(view.x, view.y + GAME_H - 240);
+        this.pilotFore.setPosition(view.x, view.y + GAME_H - 170);
         this.pilotFore.tilePositionX = view.x * 0.65;
       }
     }
