@@ -681,8 +681,12 @@ export class GameScene extends Phaser.Scene {
           .setOrigin(0.5, 0)
           .setDepth(9)
           .setTint(0x6f87b0);
-        face.tileScaleX = meta.width / 1280;
-        face.tileScaleY = meta.height / 120;
+        // HD cap2-10 (2026-12-16): ground_4 is now 4096x384, so scale by the
+        // texture's real size (same formula as the strip below), not the old
+        // 1280x120 hardcode -- on-screen size/phase unchanged, only density.
+        const faceSrc4 = this.textures.get(key).getSourceImage() as HTMLImageElement | null;
+        face.tileScaleX = meta.width / (faceSrc4?.width ?? 1280);
+        face.tileScaleY = meta.height / (faceSrc4?.height ?? 120);
       }
       // v95 ch11: the underground "ceiling void" was a flat dark fill mass.
       // Tile the dirt/stone face below the grass strip (depth 9, behind the
@@ -697,6 +701,10 @@ export class GameScene extends Phaser.Scene {
           .tileSprite(seg.x0 + len / 2, top, len - 6, GAME_H + 200, "ground_11_face")
           .setOrigin(0.5, 0)
           .setDepth(9);
+        // NOTE HD cap2-10: /1280 here is intentional zoom, NOT a stale
+        // hardcode -- ground_11_face is 1846 wide and meta.width is 1846,
+        // so /srcImg.width would change tileScaleX 1.442 -> 1.0 and shrink
+        // the rock pattern. Left as-is (cap11 already HD, untouched).
         face.tileScaleX = faceMeta.width / 1280;
         face.tileScaleY = faceMeta.height / faceH;
       }
