@@ -3739,7 +3739,7 @@ export const SPRITES = {
 export const PROPS = {
   "ground_1": {
     "file": "assets/runtime/props/ground_1.webp",
-    "width": 640,
+    "width": 1073,
     "height": 57.6,
     "surface": 0.017
   },

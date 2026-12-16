@@ -714,7 +714,7 @@ export class GameScene extends Phaser.Scene {
         .tileSprite(seg.x0 + len / 2, top, len, meta.height, key)
         .setOrigin(0.5, 0)
         .setDepth(10 + (seg.y < GROUND_Y ? 0.02 : 0));
-      strip.tileScaleX = meta.width / 1280;
+      strip.tileScaleX = meta.width / (srcImg?.width ?? 1280);
       strip.tileScaleY = meta.height / frameH;
     }
     this.groundGroup.refresh();
