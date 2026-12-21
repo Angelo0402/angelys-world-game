@@ -25,7 +25,7 @@ const WALK_STEP_DOWN_PX = 200;
 const YETI_FIT: Record<string, number> = { idle: 226, walk: 200, attack: 302, hurt: 438, dead: 221 };
 const YETI_HEIGHT = 225;
 
-type State = "spawn" | "idle" | "patrol" | "chase" | "windup" | "active" | "recover" | "hurt" | "dead";
+type State = "spawn" | "idle" | "patrol" | "alert" | "lost" | "chase" | "windup" | "active" | "recover" | "hurt" | "dead";
 
 export class Enemy {
   readonly type: EnemyType;
@@ -74,7 +74,7 @@ export class Enemy {
     this.tint = scene.chapter.enemyTint;
     this.restoreTint();
     this.warn = scene.add
-      .text(x, y, "!", { fontFamily: "Trebuchet MS", fontSize: "34px", fontStyle: "bold", color: "#ff4d4d", stroke: "#2a1640", strokeThickness: 6 })
+      .text(x, y, "!", { fontFamily: "Trebuchet MS", fontSize: "46px", fontStyle: "bold", color: "#ff4d4d", stroke: "#2a1640", strokeThickness: 6 })
       .setOrigin(0.5, 1)
       .setDepth(95)
       .setVisible(false);
@@ -137,13 +137,31 @@ export class Enemy {
       case "idle":
         this.body.setVelocityX(0);
         this.play("idle");
-        if (time > this.stateUntil) this.setState(sees ? "chase" : "patrol", 1500 + Math.random() * 1500);
+        if (time > this.stateUntil) {
+          if (sees && this.reactive()) this.startAlert(dx);
+          else this.setState(sees ? "chase" : "patrol", 1500 + Math.random() * 1500);
+        }
         break;
       case "patrol":
         this.play("walk");
         this.walk(this.dir, t.speed * 0.6);
-        if (sees) this.setState("chase");
+        if (sees) { if (this.reactive()) this.startAlert(dx); else this.setState("chase"); }
         else if (time > this.stateUntil) this.setState("idle", 600 + Math.random() * 600);
+        break;
+      case "alert":
+        // F8 PRUEBA (Angelo 2026-12-21): "te vio" legible ~350ms antes de chase.
+        this.body.setVelocityX(0);
+        this.dir = dx < 0 ? -1 : 1;
+        this.play("idle");
+        if (!sees) this.startLost();
+        else if (time > this.stateUntil) { this.warn.setVisible(false); this.setState("chase"); }
+        break;
+      case "lost":
+        // F8 PRUEBA: "?" breve al perder a Angely, luego patrol.
+        this.body.setVelocityX(0);
+        this.play("idle");
+        if (sees) { this.warn.setVisible(false); this.setState("chase"); }
+        else if (time > this.stateUntil) { this.warn.setVisible(false); this.setState("patrol", 2000); }
         break;
       case "chase": {
         this.play("walk");
@@ -158,7 +176,7 @@ export class Enemy {
         } else {
           this.body.setVelocityX(0);
         }
-        if (!sees) this.setState("patrol", 2000);
+        if (!sees) { if (this.reactive()) this.startLost(); else this.setState("patrol", 2000); }
         else if (time > this.nextAttack && adx < t.range && Math.abs(dy) < laneTol) this.startWindup();
         break;
       }
@@ -236,6 +254,31 @@ export class Enemy {
     this.body.setVelocityX(dir * speed);
   }
 
+  /** F8 PRUEBA piloto capitulo 1; resto tras veredicto en telefono. */
+  private reactive() { return this.scene.chapter.id === 1; }
+
+  private showWarn(text: string, color: string) {
+    this.scene.tweens.killTweensOf(this.warn);
+    this.warn.setText(text).setColor(color).setVisible(true).setScale(0.4);
+    this.scene.tweens.add({ targets: this.warn, scale: 1.15, duration: 130, ease: "Back.Out",
+      onComplete: () => this.warn.active && this.scene.tweens.add({ targets: this.warn, scale: 1, duration: 90 }) });
+  }
+
+  private startAlert(dx: number) {
+    this.setState("alert", 350);
+    this.dir = dx < 0 ? -1 : 1;
+    this.body.setVelocityX(0);
+    this.showWarn("!", "#ff4d4d");
+    this.scene.fx("fx_spark", "hit", this.x, this.body.top - 18, 0.3, 0xffd75a);
+    Audio.sfx("enemy_telegraph");
+  }
+
+  private startLost() {
+    this.setState("lost", 600);
+    this.body.setVelocityX(0);
+    this.showWarn("?", "#9fd8ff");
+  }
+
   private startWindup() {
     const t = this.type;
     this.setState("windup", t.windup);
@@ -245,7 +288,8 @@ export class Enemy {
     // shrank the yeti to ~162px for the whole windup — the "sizes look off"
     // Angelo saw on the phone. f2 reads as gathering the snowball.
     this.sprite.anims.pause(this.sprite.anims.currentAnim!.frames[2]);
-    this.warn.setVisible(true);
+    this.scene.tweens.killTweensOf(this.warn);
+    this.warn.setText("!").setColor("#ff4d4d").setScale(1).setVisible(true);
     Audio.sfx("enemy_telegraph");
   }
 
