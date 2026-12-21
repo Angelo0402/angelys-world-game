@@ -47,6 +47,9 @@ export interface LadderDef {
 }
 
 /** Spiked urchin bobbing along a line. */
+/** F7 zipline (Angelo approved 2026-12-20): cable from high start to low end. */
+export interface ZiplineDef { x0:number; y0:number; x1:number; y1:number; }
+
 export interface MineDef {
   x: number;
   y: number;
@@ -76,6 +79,7 @@ export interface LevelDef {
   landings: { x0: number; x1: number; y: number }[];
   /** Climbable ladders (ch11 only for now). */
   ladders: LadderDef[];
+  ziplines: ZiplineDef[];
   /** Hammer-breakable chests (ch11): breaking one drops coins. Future shop currency. */
   chests: Spot[];
   /** Decorative tombstones (ch11): no physics, no hints, no collision. */
@@ -120,7 +124,7 @@ function rng(seed: number) {
 
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
-    mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
+    mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
     springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], portal: { x: 0, y: GROUND_Y },
   };
 }
@@ -187,6 +191,11 @@ function buildSide(info: LevelInfo, r: () => number): LevelDef {
   const swim = info.mode === "swim";
 
   let x = run(-200, chase ? 1300 : 1500);
+  // F7 pilot only in 1-1: optional high route over opening ground, heart reward.
+  if (info.chapter === 1 && info.stage === 1) {
+    L.ziplines.push({ x0: 700, y0: 275, x1: 1520, y1: 365 });
+    L.hearts.push({ x: 1380, y: 395 });
+  }
   if (info.weapon) L.weapon = { x: 640, y: GROUND_Y - 80, kind: info.weapon };
 
   const pieces: Record<PieceKind, (x: number, dy?: number) => number> = {

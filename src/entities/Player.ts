@@ -7,7 +7,7 @@ import { Barks } from "../audio/barks";
 import { MAX_HEARTS, WEAPON_ORDER, type WeaponId } from "../config";
 import type { FrameInput } from "../input/controls";
 import type { GameScene } from "../scenes/GameScene";
-import type { LadderDef } from "../world/level";
+import type { LadderDef, ZiplineDef } from "../world/level";
 import { MotionPolish } from "./motionPolish";
 
 /**
@@ -122,6 +122,13 @@ export class Player {
   ladders: LadderDef[] = [];
   /** True while climbing a ladder (gravity off, vertical input moves her). */
   climbing = false;
+  ziplines: ZiplineDef[] = [];
+  ziplining = false;
+  ziplinePoint: {x:number;y:number}|null = null;
+  private zipDef?: ZiplineDef;
+  private zipT = 0;
+  private zipSpeed = 0;
+  private zipNoGrabUntil = 0;
   private climbLadder?: LadderDef;
   /** PRUEBA ch11: hold the climb-top crouch pose until this time. */
   private climbCrouchUntil = 0;
@@ -343,6 +350,13 @@ export class Player {
   }
 
   /** PRUEBA ch11: leave the ladder, gravity back on. */
+  private exitZipline(release=false) {
+    const z=this.zipDef; this.ziplining=false; this.zipDef=undefined; this.ziplinePoint=null;
+    this.body.setAllowGravity(true); this.zipNoGrabUntil=this.scene.time.now+700;
+    if (z) { const dx=z.x1-z.x0, dy=z.y1-z.y0, len=Math.hypot(dx,dy)||1;
+      this.body.setVelocity((dx/len)*Math.max(this.zipSpeed,420), release?-620:(dy/len)*this.zipSpeed); }
+    if (release) { this.jumpStart=this.scene.time.now; this.jumpCut=false; Audio.sfx("jump"); }
+  }
   private exitClimb() {
     this.climbing = false;
     this.climbLadder = undefined;
@@ -398,6 +412,33 @@ export class Player {
     if (this.state === "attack" && time > this.stateUntil) {
       this.attackUpdate(time);
       this.state = "normal";
+    }
+
+    // --- F7 zipline ---
+    if (this.ziplining && this.zipDef) {
+      const z=this.zipDef, dx=z.x1-z.x0, dy=z.y1-z.y0, len=Math.hypot(dx,dy)||1;
+      if (input.jumpPressed) { this.exitZipline(true); this.sync(time); return; }
+      else {
+        this.zipSpeed=Math.min(760,this.zipSpeed+620*dt);
+        this.zipT += (this.zipSpeed*dt)/len;
+        if (this.zipT>=1) { this.zipT=1; const px=z.x1, py=z.y1; body.x=px-body.width/2; body.y=py+18; this.exitZipline(false); }
+        else { const px=z.x0+dx*this.zipT, py=z.y0+dy*this.zipT; this.ziplinePoint={x:px,y:py};
+          body.x=px-body.width/2; body.y=py+18; body.setVelocity((dx/len)*this.zipSpeed,(dy/len)*this.zipSpeed);
+          this.facing=dx>=0?1:-1; this.setAnim("angely_climb","climb"); this.sprite.anims.pause();
+          if (Math.random()<0.35) this.scene.fx("fx_spark","hit",px,py,0.12,0xffd94d);
+          this.sync(time); return; }
+      }
+    } else if (this.state==="normal" && !this.swim && !grounded && time>this.zipNoGrabUntil) {
+      for (const z of this.ziplines) {
+        const dx=z.x1-z.x0, dy=z.y1-z.y0, len2=dx*dx+dy*dy||1;
+        const t=Math.max(0,Math.min(1,((this.x-z.x0)*dx+((body.top+18)-z.y0)*dy)/len2));
+        const px=z.x0+dx*t, py=z.y0+dy*t;
+        if (t>0.02 && t<0.98 && Math.hypot(this.x-px,(body.top+18)-py)<46 && body.velocity.y>-250) {
+          this.ziplining=true; this.zipDef=z; this.zipT=t; this.zipSpeed=Math.max(360,Math.abs(body.velocity.x));
+          this.ziplinePoint={x:px,y:py}; body.setAllowGravity(false); Audio.sfx("spring"); break;
+        }
+      }
+      if (this.ziplining) { this.sync(time); return; }
     }
 
     // --- Ladder (PRUEBA ch11) ---
@@ -812,7 +853,7 @@ export class Player {
    *  `pool` lets the caller pick a context bark (e.g. squishy attack) over the default hurt pool. */
   hurt(fromX: number, pool?: SfxName[]): boolean {
     if (!this.alive || this.invulnerable || this.state === "celebrate" || this.state === "pickup") return false;
-    if (this.climbing) this.exitClimb();
+    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline();
     this.hearts = Math.max(0, this.hearts - 1);
     this.scene.onHeartsChanged(this.hearts);
     Audio.sfx("player_hurt");
@@ -845,7 +886,7 @@ export class Player {
   /** Pit or lava: lose one heart and return to the checkpoint. A Star Shield skips the heart. */
   fall(respawnX: number, respawnY: number) {
     if (!this.alive) return;
-    if (this.climbing) this.exitClimb();
+    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline();
     if (this.shielded) {
       this.body.reset(respawnX, respawnY);
       this.body.setVelocity(0, 0);
@@ -872,7 +913,7 @@ export class Player {
   }
 
   private die() {
-    if (this.climbing) this.exitClimb();
+    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline();
     this.state = "dead";
     Audio.sfx("player_defeat");
     this.body.setVelocity(-this.facing * 120, -260);

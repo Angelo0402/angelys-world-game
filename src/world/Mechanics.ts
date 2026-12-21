@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -115,6 +115,7 @@ export class Mechanics {
   private crumbles: Crumble[] = [];
   private targets: Target[] = [];
   private hints: Hint[] = [];
+  private ziplines: {def:ZiplineDef; pulley:Phaser.GameObjects.Graphics}[] = [];
   /** True while the yellow crate-push hint toast is on screen (v81). */
   private crateHintVisible = false;
   private swordWarned = false;
@@ -142,6 +143,7 @@ export class Mechanics {
     for (const m of level.movers) this.addMover(m);
     for (const c of level.crumbles) this.addCrumble(c.x, c.y);
     for (const t of level.targets) this.addTarget(t);
+    for (const z of level.ziplines) this.addZipline(z);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
     const world = scene.physics.world;
@@ -407,6 +409,16 @@ export class Mechanics {
     });
   }
 
+  private addZipline(def:ZiplineDef) {
+    const g=this.scene.add.graphics().setDepth(18);
+    const postBase=Math.max(def.y0,def.y1)+135; g.lineStyle(10,0x6b4423,1).lineBetween(def.x0,postBase,def.x0,def.y0).lineBetween(def.x1,postBase,def.x1,def.y1);
+    g.lineStyle(4,0x3a2a1a,1).lineBetween(def.x0,def.y0,def.x1,def.y1);
+    g.lineStyle(2,0xffd94d,0.9).lineBetween(def.x0,def.y0-2,def.x1,def.y1-2);
+    g.fillStyle(0x8a5a2b,1).fillCircle(def.x0,def.y0,10).fillCircle(def.x1,def.y1,10);
+    const pulley=this.scene.add.graphics().setDepth(59);
+    this.ziplines.push({def,pulley});
+    this.hints.push({x:def.x0-420,text:"Jump to grab the zipline! JUMP again to let go",shown:false});
+  }
   colliders(player: Player, enemyGroup: Phaser.Physics.Arcade.Group, ground: Phaser.Physics.Arcade.StaticGroup) {
     const p = this.scene.physics;
     p.add.collider(player.rect, this.wallGroup);
@@ -591,6 +603,11 @@ export class Mechanics {
       }
     }
 
+    for (const z of this.ziplines) {
+      const pt=player.ziplining?player.ziplinePoint:null;
+      const px=pt?.x??z.def.x0, py=pt?.y??z.def.y0;
+      z.pulley.clear().lineStyle(4,0x222222,1).strokeCircle(px,py,13).lineStyle(3,0xffd94d,1).lineBetween(px,py+10,px,py+24);
+    }
     for (const h of this.hints) {
       if (h.shown || (h.when && !h.when())) continue;
       if (player.x > h.x && player.x < h.x + 420 && (h.y === undefined || Math.abs(player.body.bottom - h.y) < 300)) {
