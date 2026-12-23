@@ -348,6 +348,7 @@ export class ChapterAmbience {
       }
     };
     switch (chapter) {
+      case 12: // F13 PRUEBA reusa forest
       case 1: // Forest — birds + wind + leaves.
         return {
           wind: { type: 'lowpass', freq: 400, gain: 0.05, lfoHz: 0.07, lfoDepth: 0.015 },

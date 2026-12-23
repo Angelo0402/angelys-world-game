@@ -77,6 +77,7 @@ interface Target {
   bridge: { rect: Phaser.GameObjects.Rectangle; img: Phaser.GameObjects.Image; y: number }[];
 }
 
+interface PoundFloor { def: Spot; body: Phaser.GameObjects.Rectangle; parts: Phaser.GameObjects.Image[]; outline: Phaser.GameObjects.Graphics; broken: boolean; }
 interface Hint {
   x: number;
   y?: number;
@@ -116,6 +117,7 @@ export class Mechanics {
   private targets: Target[] = [];
   private hints: Hint[] = [];
   private ziplines: {def:ZiplineDef; pulley:Phaser.GameObjects.Graphics}[] = [];
+  private poundFloors: PoundFloor[] = [];
   /** True while the yellow crate-push hint toast is on screen (v81). */
   private crateHintVisible = false;
   private swordWarned = false;
@@ -144,6 +146,7 @@ export class Mechanics {
     for (const c of level.crumbles) this.addCrumble(c.x, c.y);
     for (const t of level.targets) this.addTarget(t);
     for (const z of level.ziplines) this.addZipline(z);
+    for (const f of level.poundFloors) this.addPoundFloor(f);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
     const world = scene.physics.world;
@@ -154,7 +157,7 @@ export class Mechanics {
 
   private prop(name: string) {
     // PRUEBA ch11: no *_11 art exists yet — use ch10's as placeholder (Angelo delivers art).
-    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id}`;
+    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 ? 1 : this.chapter.id}`;
   }
 
   // ----------------------------------------------------------------- build
@@ -633,6 +636,7 @@ export class Mechanics {
     const out: Surface[] = [];
     for (const w of this.walls) if (!w.broken && !w.def.hang) out.push({ x0: w.def.x - BLOCK_W / 2, x1: w.def.x + BLOCK_W / 2, y: w.def.y - w.parts.length * BLOCK_H });
     for (const c of this.crates) out.push({ x0: c.body.left, x1: c.body.right, y: c.body.top });
+    for (const f of this.poundFloors) if (!f.broken) out.push({ x0: f.def.x - 80, x1: f.def.x + 80, y: f.def.y });
     for (const m of this.movers) out.push({ x0: m.body.left, x1: m.body.right, y: m.body.top });
     for (const c of this.crumbles) if (c.state !== "gone") out.push({ x0: c.x - 44, x1: c.x + 44, y: c.y });
     for (const t of this.targets) if (t.hit) for (const b of t.bridge) out.push({ x0: b.rect.x - 64, x1: b.rect.x + 64, y: b.rect.y - 14 });
@@ -651,6 +655,41 @@ export class Mechanics {
   }
 
   // ---------------------------------------------------------------- weapons
+
+
+  /** F13: cracked floor plug flush with the ground (2 wallblock tiles).
+   * Walking/jumping/hammer do nothing; only a ground pound breaks it. */
+  private addPoundFloor(def: Spot) {
+    const body = this.scene.add.rectangle(def.x, def.y + 35, 160, 70).setVisible(false);
+    this.wallGroup.add(body);
+    const parts = [-40, 40].map((dx) =>
+      this.scene.add.image(def.x + dx, def.y + 35, "wallblock_heavy").setDisplaySize(86, 78).setDepth(13.5));
+    const g = this.scene.add.graphics().setDepth(13.6);
+    g.lineStyle(4, 0xffd36b, 0.9).strokeRect(def.x - 80, def.y + 2, 160, 66);
+    this.poundFloors.push({ def, body, parts, outline: g, broken: false });
+    this.hints.push({ x: def.x - 520, y: def.y, text: "Hold DOWN in the air: GROUND POUND!", shown: false });
+  }
+
+  /** F13 impact: break a marked cracked floor under Angely's feet. */
+  poundAt(x: number, feetY: number): boolean {
+    for (const f of this.poundFloors) {
+      if (f.broken || Math.abs(x - f.def.x) > 90 || Math.abs(feetY - f.def.y) > 24) continue;
+      f.broken = true;
+      f.outline.destroy();
+      f.body.destroy();
+      this.wallGroup.refresh();
+      Audio.sfx("wall_break");
+      for (const part of f.parts) {
+        const dirX = part.x < f.def.x ? -1 : 1;
+        this.scene.tweens.add({ targets: part, x: part.x + dirX * 140, y: f.def.y + 220, angle: dirX * 160, duration: 520, ease: "Quad.in" });
+        this.scene.tweens.add({ targets: part, alpha: 0, delay: 300, duration: 500, onComplete: () => part.destroy() });
+      }
+      this.scene.fx("fx_dust", "puff", f.def.x - 50, f.def.y, 0.45);
+      this.scene.fx("fx_dust", "puff", f.def.x + 50, f.def.y, 0.45);
+      return true;
+    }
+    return false;
+  }
 
   /** Hammer impact: one hit breaks ONE block off the top of a cracked wall
    *  (F2 PRUEBA — was: the whole column at def.hits ?? 3). The column

@@ -208,7 +208,7 @@ export class Enemy {
       this.body.setVelocityY((target - this.body.center.y) * 3);
     }
 
-    if (!t.flying && this.body.top > 700) {
+    if (!t.flying && this.body.top > 700 + (this.scene.level?.bottom ?? 0)) {
       // Fell out of the world. Should not happen after the spawn fix, but
       // never silently: count it as a kill so a kill goal cannot stall
       // while the player watches an enemy drop (v61 Yeti bug).
@@ -400,6 +400,18 @@ export class Enemy {
       if (t.attack === "dive") this.body.setVelocity(0, 0);
       this.setState("recover", 420);
     }
+  }
+
+  /** F13: ground-pound stun — no damage, no knockback, stars only. */
+  stun(ms = 900) {
+    if (this.dead) return;
+    this.warn.setVisible(true);
+    this.showWarn("*", "#ffd75a");
+    this.body.setVelocityX(0);
+    this.play("hurt", false);
+    this.setState("hurt", ms);
+    this.nextAttack = Math.max(this.nextAttack, this.scene.time.now + ms + 400);
+    this.scene.time.delayedCall(ms, () => { if (this.alive) this.warn.setVisible(false); });
   }
 
   /** Returns false when the hit was blocked (armored front). */

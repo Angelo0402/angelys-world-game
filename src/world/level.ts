@@ -80,6 +80,8 @@ export interface LevelDef {
   /** Climbable ladders (ch11 only for now). */
   ladders: LadderDef[];
   ziplines: ZiplineDef[];
+  /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
+  poundFloors: Spot[];
   /** Hammer-breakable chests (ch11): breaking one drops coins. Future shop currency. */
   chests: Spot[];
   /** Decorative tombstones (ch11): no physics, no hints, no collision. */
@@ -125,7 +127,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -134,6 +136,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 12 ? buildPoundingHollow(info)
     : info.chapter === 11 ? buildGraveyard(info, r)
     : info.mode === "climb" ? buildClimb(info, r)
     : buildSide(info, r);
@@ -503,6 +506,42 @@ function buildGraveyard(info: LevelInfo, _r: () => number): LevelDef {
     grave(14500, GY_UNDER); grave(16500, GY_UNDER);
     grave(18000, GY_SURF);
   }
+  return L;
+}
+
+
+/** F13 PRUEBA chapter 12 piloto (Angelo 2026-12-23): corto y completo.
+ * Inicio -> piso agrietado (pound opcional, cueva con corazon) -> escalera
+ * de vuelta -> hops/spikes -> portal abierto. Arte cap.1 reusado. */
+function buildPoundingHollow(_info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  L.bottom = 500;
+  const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });
+  // Surface A, cracked plug gap 2400..2560, surface B, ladder gap, surface C.
+  g(-200, 2400, GROUND_Y);
+  L.poundFloors.push({ x: 2480, y: GROUND_Y });
+  L.downArrow = { x: 2480, y: GROUND_Y - 170 };
+  g(2560, 3600, GROUND_Y);
+  L.ladders.push({ x: 3680, yTop: GROUND_Y, yBottom: GROUND_Y + 500 });
+  L.platforms.push({ x: 3680, y: GROUND_Y, prop: "plat_float" }, { x: 3824, y: GROUND_Y, prop: "plat_float" });
+  g(3900, 7600, GROUND_Y);
+  // Secret cave under the plug (optional: portal never needs it).
+  g(2300, 3900, GROUND_Y + 500);
+  L.hearts.push({ x: 3050, y: GROUND_Y + 450 }, { x: 1500, y: GROUND_Y - 300 }, { x: 6600, y: GROUND_Y - 50 });
+  L.spikes.push({ x: 3350, y: GROUND_Y + 500 }, { x: 5600, y: GROUND_Y });
+  L.platforms.push(
+    { x: 1100, y: GROUND_Y - 125, prop: "plat_log" },
+    { x: 1500, y: GROUND_Y - 240, prop: "plat_float" },
+    { x: 3050, y: GROUND_Y + 360, prop: "plat_float" },
+    { x: 4700, y: GROUND_Y - 125, prop: "plat_log" },
+    { x: 5150, y: GROUND_Y - 240, prop: "plat_float" },
+    { x: 6100, y: GROUND_Y - 135, prop: "plat_medium" },
+  );
+  L.springs.push({ x: 6400, y: GROUND_Y });
+  L.walls.push({ x: 6550, y: GROUND_Y, blocks: 3 });
+  L.checkpoints.push({ x: 1200, y: GROUND_Y }, { x: 4400, y: GROUND_Y });
+  L.portal = { x: 7200, y: GROUND_Y };
+  L.width = 7600;
   return L;
 }
 

@@ -34,8 +34,8 @@ export const BG11_FG = { w: 3840, h: 2161, ty: 0.55 };
 export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
-export const LAST_CHAPTER: ChapterId = 10;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+export const LAST_CHAPTER: ChapterId = 12;
 export type MusicTrack =
   | "music_title"
   | "music_forest"
@@ -233,6 +233,21 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     grip: 1,
     ambient: { color: 0x9fb8a0, count: 90 },
   },
+  // F13 PRUEBA chapter nuevo (Angelo 2026-12-23 "ok chapter nuevo"): piloto
+  // 12-1 reutiliza arte/sonido cap.1 (0 sprites nuevos) hasta arte propio.
+  12: {
+    id: 12,
+    name: "The Pounding Hollow",
+    splash: "splash1",
+    background: "bg1",
+    music: "music_forest",
+    enemies: ["mushroom", "beetle", "leafimp", "firefly"],
+    maxAlive: 4,
+    spawnEvery: 1.9,
+    pitKind: "pit",
+    grip: 1,
+    ambient: { color: 0xfff27a, count: 78 },
+  },
 };
 
 /**
@@ -311,6 +326,8 @@ export const LEVELS: LevelInfo[] = [
   // PRUEBA ch11 (2026-11-13): custom-built by buildGraveyard() in world/level.ts — pieces: [] is intentional, the layout is hand-laid. Goal coins (F6, 2026-11-15): the portal opens by collecting coins from broken chests — 3 coins per chest, 3 chests = 9 in 11-1, 4 chests = 12 in 11-2. STAND-IN for the collectible Angelo will name (his example is still pending); the old 6 star gems were the placeholder and are gone from ch11. The portal does NOT open by kills in ch11.
   { chapter: 11, stage: 1, name: "The Graveyard", mode: "run", goal: "coins", need: 9, terrain: "cliffs", seed: 157, pieces: [], tip: "Smash the cracked floor with the HAMMER and go down. Break the chests and grab the coins!" },
   { chapter: 11, stage: 2, name: "Graveyard Depths", mode: "run", goal: "coins", need: 12, terrain: "cliffs", seed: 163, pieces: [], tip: "Down, up, down, up — break the chests and grab the coins!" },
+  // F13 PRUEBA: chapter piloto corto completo (inicio -> cueva secreta opcional -> portal abierto).
+  { chapter: 12, stage: 1, name: "Pound the Hollow", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 167, pieces: [], tip: "Hold DOWN in the air: GROUND POUND!" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 
 export const LAST_LEVEL = LEVELS.length - 1;

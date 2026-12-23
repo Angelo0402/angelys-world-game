@@ -124,6 +124,8 @@ export class Player {
   climbing = false;
   ziplines: ZiplineDef[] = [];
   ziplining = false;
+  /** F13 ground pound: straight slam down, impact on landing. */
+  pounding = false;
   ziplinePoint: {x:number;y:number}|null = null;
   private zipDef?: ZiplineDef;
   private zipT = 0;
@@ -381,6 +383,13 @@ export class Player {
       this.jumpCut = false;
       if (!this.wasGrounded && body.velocity.y >= 0) {
         this.motion.land(time);
+        if (this.pounding) {
+          this.pounding = false;
+          body.setMaxVelocity(800, MAX_FALL);
+          this.landStart = time;
+          this.landUntil = time + 320;
+          this.scene.groundPoundImpact(this.x, body.bottom);
+        }
         // v78: only the new v77 soft dust (landDust) — the old fx_dust puff
         // is gone, so landing shows 9 soft puffs + 4 specks, nothing else.
         this.scene.vfx.landDust(this.x, body.bottom);
@@ -413,6 +422,19 @@ export class Player {
       this.attackUpdate(time);
       this.state = "normal";
     }
+
+    // --- F13 ground pound (Angelo 2026-12-23): air + DOWN = straight slam.
+    // Before zipline/ladder grabs so DOWN cannot snap her onto either.
+    if (!grounded && this.state === "normal" && !this.swim && !this.climbing && !this.ziplining && input.downHeld && body.velocity.y > -350) {
+      if (!this.pounding) { this.pounding = true; Audio.sfx("jump"); }
+      body.setMaxVelocity(800, 1500);
+      body.setVelocity(0, 1500);
+      body.setGravityY(0);
+      this.pickAnim(time, dt, 0);
+      this.sync(time);
+      return;
+    }
+    if (this.pounding && grounded) this.pounding = false;
 
     // --- F7 zipline ---
     if (this.ziplining && this.zipDef) {

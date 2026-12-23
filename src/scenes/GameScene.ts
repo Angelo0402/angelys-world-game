@@ -654,7 +654,7 @@ export class GameScene extends Phaser.Scene {
     const c = this.chapter.id;
     // v95 ch11: ground_11 exists now (grass strip from the clean Graveyard
     // photo) — stop falling back to ch10's grey blocks for ch11.
-    const art = c;
+    const art = c === 12 ? 1 : c;
     const key = `ground_${art}`;
     const meta = PROPS[key as keyof typeof PROPS];
     const fill = ({
@@ -668,7 +668,7 @@ export class GameScene extends Phaser.Scene {
       const len = seg.x1 - seg.x0;
       const body = this.add.rectangle(seg.x0 + len / 2, seg.y + 400, len, 800).setVisible(false);
       this.groundGroup.add(body);
-      this.add.rectangle(seg.x0 + len / 2, top + meta.height * 0.5, len - 6, GAME_H + 200, fill).setOrigin(0.5, 0).setDepth(9);
+      this.add.rectangle(seg.x0 + len / 2, top + meta.height * 0.5, len - 6, c === 12 ? 120 : GAME_H + 200, fill).setOrigin(0.5, 0).setDepth(9); // F13: short fill so cave shows
       // v60 (Angelo, 2026-11-05 playtest): ch4's terrace faces were flat
       // untextured navy slabs. Tile the ground's own ice texture down the
       // face; the flat fill stays behind it as the solid backing. The face
@@ -727,6 +727,10 @@ export class GameScene extends Phaser.Scene {
       strip.tileScaleY = meta.height / frameH;
     }
     this.groundGroup.refresh();
+    if (c === 12) {
+      // F13 cave shade (code only, no new art): darkens reused forest bg underground.
+      this.add.rectangle(3100, 800, 1800, 620, 0x140b08, 0.88).setDepth(-35);
+    }
     if (this.chapter.pitKind === "lava") {
       for (let i = 0; i < ground.length - 1; i++) {
         const x0 = ground[i].x1;
@@ -751,7 +755,7 @@ export class GameScene extends Phaser.Scene {
   private buildPlatforms() {
     const c = this.chapter.id;
     // PRUEBA ch11: no plat_*_11 textures exist — use ch10's (Angelo delivers art).
-    const art = c === 11 ? 10 : c;
+    const art = c === 11 ? 10 : c === 12 ? 1 : c;
     for (const p of this.level.platforms) {
       const key = `${PLATFORM_ART[p.prop]}_${art}`;
       const meta = PROPS[key as keyof typeof PROPS];
@@ -776,7 +780,7 @@ export class GameScene extends Phaser.Scene {
   private buildProps() {
     const L = this.level;
     // PRUEBA ch11: no spikes_11 texture exists — use ch10's (Angelo delivers art).
-    const spikesKey = `spikes_${this.chapter.id === 11 ? 10 : this.chapter.id}`;
+    const spikesKey = `spikes_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 ? 1 : this.chapter.id}`;
     const spikes = PROPS[spikesKey as keyof typeof PROPS];
     for (const s of L.spikes) {
       const w = spikes.width * 0.8;
@@ -1586,6 +1590,24 @@ export class GameScene extends Phaser.Scene {
         this.time.delayedCall(150, onDone);
       });
     });
+  }
+
+  /** F13 ground pound impact: dust ring + slam shake/sound, breaks only
+   * marked cracked floors, stuns nearby ground enemies (no damage). */
+  groundPoundImpact(x: number, floorY: number) {
+    Audio.sfx("ground_slam");
+    this.cameraKick("slam");
+    this.hitStop(70);
+    this.vfx.landDust(x, floorY);
+    this.fx("fx_dust", "puff", x - 55, floorY, 0.45);
+    this.fx("fx_dust", "puff", x + 55, floorY, 0.45);
+    this.fx("fx_spark", "hit", x, floorY - 16, 0.4, 0xffd75a);
+    const broke = this.mech.poundAt(x, floorY);
+    if (broke) this.toast("The cracked floor broke open!");
+    for (const e of this.enemies) {
+      if (!e.alive || e.type.flying) continue;
+      if (Math.abs(e.x - x) < 260 && Math.abs(e.body.bottom - floorY) < 40) e.stun(900);
+    }
   }
 
   swordHit(r: Phaser.Geom.Rectangle, hits: Set<unknown>) {
