@@ -47,6 +47,9 @@ export interface LadderDef {
 }
 
 /** Spiked urchin bobbing along a line. */
+/** F15 crystal switch door (Angelo approved 2026-12-24): hit crystal, stone door rises, stays open. */
+export interface CrystalDoorDef { x:number; y:number; doorX:number; }
+
 /** F7 zipline (Angelo approved 2026-12-20): cable from high start to low end. */
 export interface ZiplineDef { x0:number; y0:number; x1:number; y1:number; }
 
@@ -82,6 +85,7 @@ export interface LevelDef {
   ziplines: ZiplineDef[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
+  crystalDoors: CrystalDoorDef[];
   /** Hammer-breakable chests (ch11): breaking one drops coins. Future shop currency. */
   chests: Spot[];
   /** Decorative tombstones (ch11): no physics, no hints, no collision. */
@@ -127,7 +131,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -200,6 +204,13 @@ function buildSide(info: LevelInfo, r: () => number): LevelDef {
     L.hearts.push({ x: 1380, y: 395 });
   }
   if (info.weapon) L.weapon = { x: 640, y: GROUND_Y - 80, kind: info.weapon };
+  // F15 pilot only in 2-1 Moonlit Gate: right after the Crystal Sword pickup.
+  // Door guards a heart, is jumpable (140px) so it never soft-locks or blocks
+  // the portal/goal; hitting the crystal opens it for good, no timer.
+  if (info.chapter === 2 && info.stage === 1) {
+    L.crystalDoors.push({ x: 900, y: GROUND_Y, doorX: 1080 });
+    L.hearts.push({ x: 1200, y: GROUND_Y - 40 });
+  }
 
   const pieces: Record<PieceKind, (x: number, dy?: number) => number> = {
     hops: (x) => {

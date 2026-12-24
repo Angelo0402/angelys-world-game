@@ -384,6 +384,9 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.arrows, this.groundGroup, (a) => this.breakArrow(a as Phaser.Physics.Arcade.Sprite));
     this.physics.add.overlap(this.arrows, this.mech.wallGroup, (a) => this.breakArrow(a as Phaser.Physics.Arcade.Sprite));
     this.physics.add.overlap(this.arrows, this.mech.crateGroup, (a) => this.breakArrow(a as Phaser.Physics.Arcade.Sprite));
+    // F15: projectiles/arrows can also trigger the crystal switch.
+    this.physics.add.overlap(this.projectiles, this.mech.crystalGroup, (pr) => { const s = pr as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds())) this.impactProjectile(s); });
+    this.physics.add.overlap(this.arrows, this.mech.crystalGroup, (a) => { const s = a as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds())) this.breakArrow(s); });
     this.physics.add.overlap(this.player.rect, this.hazards, (_p, h) => {
       if (!this.cutscene) this.player.hurt((h as Phaser.GameObjects.Rectangle).x);
     });

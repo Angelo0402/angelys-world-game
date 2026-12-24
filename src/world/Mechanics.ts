@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -77,6 +77,7 @@ interface Target {
   bridge: { rect: Phaser.GameObjects.Rectangle; img: Phaser.GameObjects.Image; y: number }[];
 }
 
+interface CrystalDoor { def: CrystalDoorDef; body: Phaser.GameObjects.Rectangle; slab: Phaser.GameObjects.Graphics; crystal: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; open: boolean; }
 interface PoundFloor { def: Spot; body: Phaser.GameObjects.Rectangle; parts: Phaser.GameObjects.Image[]; outline: Phaser.GameObjects.Graphics; broken: boolean; }
 interface Hint {
   x: number;
@@ -106,6 +107,7 @@ export class Mechanics {
   readonly crateGroup: Phaser.Physics.Arcade.Group;
   readonly moverGroup: Phaser.Physics.Arcade.Group;
   readonly bridgeGroup: Phaser.Physics.Arcade.StaticGroup;
+  readonly crystalGroup: Phaser.Physics.Arcade.StaticGroup;
   private scene: GameScene;
   private chapter: ChapterDef;
   private walls: Wall[] = [];
@@ -118,6 +120,7 @@ export class Mechanics {
   private hints: Hint[] = [];
   private ziplines: {def:ZiplineDef; pulley:Phaser.GameObjects.Graphics}[] = [];
   private poundFloors: PoundFloor[] = [];
+  private crystalDoors: CrystalDoor[] = [];
   /** True while the yellow crate-push hint toast is on screen (v81). */
   private crateHintVisible = false;
   private swordWarned = false;
@@ -135,6 +138,7 @@ export class Mechanics {
     this.crateGroup = scene.physics.add.group();
     this.moverGroup = scene.physics.add.group({ allowGravity: false, immovable: true });
     this.bridgeGroup = scene.physics.add.staticGroup();
+    this.crystalGroup = scene.physics.add.staticGroup();
     ensureTargetTexture(scene);
     ensureUrchinTexture(scene);
 
@@ -147,6 +151,7 @@ export class Mechanics {
     for (const t of level.targets) this.addTarget(t);
     for (const z of level.ziplines) this.addZipline(z);
     for (const f of level.poundFloors) this.addPoundFloor(f);
+    for (const c of level.crystalDoors) this.addCrystalDoor(c);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
     const world = scene.physics.world;
@@ -657,6 +662,113 @@ export class Mechanics {
   // ---------------------------------------------------------------- weapons
 
 
+
+  /** F15: crystal switch + stone door, all Phaser code (0 new sprites).
+   * Hit the crystal with sword/hammer: it lights celeste, door rises with
+   * dust and stays open forever (no timer). Door is 140px = jumpable, so
+   * it never soft-locks the level or blocks portal/goal. */
+  private addCrystalDoor(def: CrystalDoorDef) {
+    const sc = this.scene;
+    // Stone frame posts + lintel (decorative, no collision above slab).
+    const frame = sc.add.graphics().setDepth(13.4);
+    frame.fillStyle(0x3a4666, 1);
+    frame.fillRect(def.doorX - 62, def.y - 210, 22, 210);
+    frame.fillRect(def.doorX + 40, def.y - 210, 22, 210);
+    frame.fillRect(def.doorX - 70, def.y - 232, 140, 26);
+    frame.lineStyle(3, 0x8fd8ff, 0.55);
+    frame.strokeRect(def.doorX - 62, def.y - 210, 22, 210);
+    frame.strokeRect(def.doorX + 40, def.y - 210, 22, 210);
+    // Door slab: code-drawn stone with cracks + celeste rune line.
+    const slab = sc.add.graphics().setDepth(13.5);
+    const drawSlab = (g: Phaser.GameObjects.Graphics) => {
+      g.clear();
+      g.fillStyle(0x55648c, 1).fillRect(-40, -140, 80, 140);
+      g.fillStyle(0x46557a, 1).fillRect(-40, -70, 80, 6);
+      g.lineStyle(3, 0x2c3757, 1).strokeRect(-40, -140, 80, 140);
+      g.lineStyle(2, 0x2c3757, 0.8);
+      g.lineBetween(-28, -132, -8, -96); g.lineBetween(-8, -96, -20, -60);
+      g.lineBetween(24, -120, 10, -84); g.lineBetween(10, -84, 26, -40);
+      g.lineStyle(4, 0x8fd8ff, 0.9).lineBetween(0, -128, 0, -18);
+      g.fillStyle(0xbfeaff, 1).fillCircle(0, -72, 7);
+    };
+    drawSlab(slab);
+    slab.setPosition(def.doorX, def.y);
+    const body = sc.add.rectangle(def.doorX, def.y - 70, 80, 140).setVisible(false);
+    this.wallGroup.add(body);
+    // Pedestal + crystal diamond with pulsing glow.
+    const ped = sc.add.graphics().setDepth(13.4);
+    ped.fillStyle(0x3a4666, 1).fillRect(def.x - 26, def.y - 34, 52, 34);
+    ped.fillStyle(0x55648c, 1).fillRect(def.x - 34, def.y - 44, 68, 12);
+    const glow = sc.add.graphics().setDepth(13.45);
+    glow.fillStyle(0x8fd8ff, 0.20).fillCircle(0, 0, 52);
+    glow.fillStyle(0x8fd8ff, 0.16).fillCircle(0, 0, 36);
+    glow.setPosition(def.x, def.y - 92);
+    const crystal = sc.add.graphics().setDepth(13.6);
+    const drawCrystal = (g: Phaser.GameObjects.Graphics, lit: boolean) => {
+      g.clear();
+      const pts = [new Phaser.Math.Vector2(0,-46),new Phaser.Math.Vector2(24,-8),new Phaser.Math.Vector2(0,38),new Phaser.Math.Vector2(-24,-8)];
+      g.fillStyle(lit ? 0x9fe6ff : 0x4d7fa8, 1).fillPoints(pts, true);
+      g.fillStyle(lit ? 0xe6fbff : 0x7fb6d9, 0.95).fillTriangle(0, -46, 24, -8, 0, -8);
+      g.lineStyle(3, lit ? 0xffffff : 0xbfeaff, 0.95).strokePoints(pts, true);
+      g.lineStyle(2, 0xffffff, 0.7).lineBetween(0, -46, 0, 38);
+    };
+    drawCrystal(crystal, false);
+    crystal.setPosition(def.x, def.y - 92);
+    (crystal as unknown as { __draw: typeof drawCrystal }).__draw = drawCrystal;
+    sc.tweens.add({ targets: [crystal, glow], y: def.y - 100, duration: 900, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    sc.tweens.add({ targets: glow, alpha: 0.45, duration: 700, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    const zone = sc.add.rectangle(def.x, def.y - 90, 84, 120).setVisible(false);
+    this.crystalGroup.add(zone);
+    this.crystalDoors.push({ def, body, slab, crystal, glow, open: false });
+    this.hints.push({ x: def.x - 460, y: def.y, text: "Hit the crystal switch!", shown: false });
+  }
+
+  /** F15 state for harness/QA. */
+  crystalDoorState() {
+    return this.crystalDoors.map((c) => ({ x: c.def.x, doorX: c.def.doorX, open: c.open, slabY: Math.round(c.slab.y), bodyBottom: Math.round((c.body.body as Phaser.Physics.Arcade.StaticBody).bottom) }));
+  }
+
+  /** F15: weapon hit on a crystal opens its door for good. */
+  crystalAt(r: Phaser.Geom.Rectangle): boolean {
+    for (const c of this.crystalDoors) {
+      if (c.open) continue;
+      const cr = new Phaser.Geom.Rectangle(c.def.x - 42, c.def.y - 150, 84, 120);
+      if (!Phaser.Geom.Rectangle.Overlaps(r, cr)) continue;
+      c.open = true;
+      const draw = (c.crystal as unknown as { __draw: (g: Phaser.GameObjects.Graphics, lit: boolean) => void }).__draw;
+      draw(c.crystal, true);
+      this.scene.tweens.killTweensOf(c.glow);
+      c.glow.setAlpha(1);
+      Audio.sfx("target_hit");
+      this.scene.fx("fx_spark", "hit", c.def.x, c.def.y - 92, 0.55, 0x9fe6ff);
+      this.scene.toast("The stone door rises!");
+      this.scene.time.delayedCall(220, () => {
+        Audio.sfx("bridge_rise");
+        this.scene.cameras.main.shake(420, 0.004);
+        const targetY = c.def.y - 168;
+        this.scene.tweens.add({
+          targets: c.slab, y: targetY, duration: 850, ease: "Quad.inOut",
+          onUpdate: () => {
+            const sb = c.body.body as Phaser.Physics.Arcade.StaticBody;
+            c.body.setPosition(c.def.doorX, c.slab.y - 70);
+            sb.reset(c.def.doorX, c.slab.y - 70);
+            this.scene.fx("fx_dust", "puff", c.def.doorX - 36, c.def.y, 0.28);
+            this.scene.fx("fx_dust", "puff", c.def.doorX + 36, c.def.y, 0.28);
+          },
+          onComplete: () => {
+            // Stays open: slab parked above head height, body with it.
+            const sb = c.body.body as Phaser.Physics.Arcade.StaticBody;
+            c.body.setPosition(c.def.doorX, targetY - 70);
+            sb.reset(c.def.doorX, targetY - 70);
+            this.scene.fx("fx_dust", "puff", c.def.doorX, c.def.y, 0.45);
+          },
+        });
+      });
+      return true;
+    }
+    return false;
+  }
+
   /** F13: cracked floor plug flush with the ground (2 wallblock tiles).
    * Walking/jumping/hammer do nothing; only a ground pound breaks it. */
   private addPoundFloor(def: Spot) {
@@ -697,6 +809,7 @@ export class Mechanics {
    *  ~165px), and the gem behind it flies to the player only when the last
    *  block breaks. */
   hammerAt(r: Phaser.Geom.Rectangle) {
+    if (this.crystalAt(r)) return true;
     let hit = false;
     for (const w of this.walls) {
       if (w.broken || !w.def.breakable) continue;
@@ -792,6 +905,7 @@ export class Mechanics {
 
   /** Sword against a cracked wall just clinks. */
   swordAt(r: Phaser.Geom.Rectangle) {
+    if (this.crystalAt(r)) return true;
     for (const w of this.walls) {
       if (w.broken || !w.def.breakable) continue;
       const wr = new Phaser.Geom.Rectangle(w.def.x - BLOCK_W / 2, w.def.y - w.def.blocks * BLOCK_H, BLOCK_W, w.def.blocks * BLOCK_H);
