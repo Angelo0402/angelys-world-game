@@ -83,6 +83,7 @@ export interface LevelDef {
   /** Climbable ladders (ch11 only for now). */
   ladders: LadderDef[];
   ziplines: ZiplineDef[];
+  signs: { x: number; y: number; text: string }[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
   crystalDoors: CrystalDoorDef[];
@@ -131,7 +132,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], signs: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -140,6 +141,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 13 ? buildTestChapter(info)
     : info.chapter === 12 ? buildPoundingHollow(info)
     : info.chapter === 11 ? buildGraveyard(info, r)
     : info.mode === "climb" ? buildClimb(info, r)
@@ -198,19 +200,7 @@ function buildSide(info: LevelInfo, r: () => number): LevelDef {
   const swim = info.mode === "swim";
 
   let x = run(-200, chase ? 1300 : 1500);
-  // F7 pilot only in 1-1: optional high route over opening ground, heart reward.
-  if (info.chapter === 1 && info.stage === 1) {
-    L.ziplines.push({ x0: 700, y0: 275, x1: 1520, y1: 365 });
-    L.hearts.push({ x: 1380, y: 395 });
-  }
   if (info.weapon) L.weapon = { x: 640, y: GROUND_Y - 80, kind: info.weapon };
-  // F15 pilot only in 2-1 Moonlit Gate: right after the Crystal Sword pickup.
-  // Door guards a heart, is jumpable (140px) so it never soft-locks or blocks
-  // the portal/goal; hitting the crystal opens it for good, no timer.
-  if (info.chapter === 2 && info.stage === 1) {
-    L.crystalDoors.push({ x: 900, y: GROUND_Y, doorX: 1080 });
-    L.hearts.push({ x: 1200, y: GROUND_Y - 40 });
-  }
 
   const pieces: Record<PieceKind, (x: number, dy?: number) => number> = {
     hops: (x) => {
@@ -773,4 +763,36 @@ export function groundAt(ground: Segment[], x: number, margin = 0) {
 
 export function groundY(ground: Segment[], x: number, margin = 0): number | null {
   return groundAt(ground, x, margin)?.y ?? null;
+}
+
+/** Chapter de pruebas 13-1 (Angelo 2026-12-24): F15 crystal, wall jump y
+ * F7 zipline SOLO aqui, en secciones rotuladas. Levels reales limpios. */
+function buildTestChapter(_info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  L.ground.push({ x0: -200, x1: 7800, y: GROUND_Y });
+  L.weapon = { x: 640, y: GROUND_Y - 80, kind: "sword" };
+  L.signs.push(
+    { x: 500, y: 120, text: "CHAPTER DE PRUEBAS" },
+    { x: 1225, y: 120, text: "1 · CRISTAL" },
+    { x: 2560, y: 90, text: "2 · WALL JUMP" },
+    { x: 4400, y: 110, text: "3 · ZIPLINE" },
+  );
+  // 1 crystal door (jumpable, never blocks portal)
+  L.crystalDoors.push({ x: 1100, y: GROUND_Y, doorX: 1350 });
+  L.hearts.push({ x: 1520, y: GROUND_Y - 40 });
+  // 2 wall-jump shaft: two 5-block walls, heart on top
+  L.walls.push({ x: 2400, y: GROUND_Y, blocks: 5 }, { x: 2720, y: GROUND_Y, blocks: 5 });
+  L.hearts.push({ x: 2720, y: GROUND_Y - 5 * BLOCK_H - 50 });
+  L.checkpoints.push({ x: 3100, y: GROUND_Y });
+  // 3 zipline with step platforms up to cable start
+  L.platforms.push(
+    { x: 3450, y: GROUND_Y - 125, prop: "plat_log" },
+    { x: 3720, y: GROUND_Y - 240, prop: "plat_float" },
+  );
+  L.ziplines.push({ x0: 3900, y0: 275, x1: 4900, y1: 365 });
+  L.hearts.push({ x: 4750, y: 395 });
+  L.checkpoints.push({ x: 5300, y: GROUND_Y });
+  L.portal = { x: 6000, y: GROUND_Y };
+  L.width = 6400;
+  return L;
 }

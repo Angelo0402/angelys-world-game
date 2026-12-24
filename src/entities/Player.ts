@@ -598,7 +598,7 @@ export class Player {
       // Never from the ground (normal jump owns that), never while climbing
       // (ladder branch returns earlier), small cooldown so one press = one kick.
       const wallDir = body.blocked.left ? 1 : body.blocked.right ? -1 : 0;
-      if (!grounded && !canJump && wallDir !== 0 && time - this.jumpBufferedAt < BUFFER_MS && time > this.wallJumpUntil && this.state === "normal") {
+      if (this.scene.info.chapter === 13 && !grounded && !canJump && wallDir !== 0 && time - this.jumpBufferedAt < BUFFER_MS && time > this.wallJumpUntil && this.state === "normal") {
         this.wallJumpUntil = time + 280;
         this.jumpBufferedAt = -1000;
         this.recoilVx = wallDir * 330;

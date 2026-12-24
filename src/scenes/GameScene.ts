@@ -352,6 +352,7 @@ export class GameScene extends Phaser.Scene {
       .setAlpha(0)
       .setDepth(9997);
     this.setupWeapons();
+    if (this.info.chapter === 13) this.player.weapon = "sword"; // pruebas: cristal se golpea con espada
     Barks.reset();
     this.seenTypes.clear();
     this.time.delayedCall(900, () => {
@@ -657,7 +658,7 @@ export class GameScene extends Phaser.Scene {
     const c = this.chapter.id;
     // v95 ch11: ground_11 exists now (grass strip from the clean Graveyard
     // photo) — stop falling back to ch10's grey blocks for ch11.
-    const art = c === 12 ? 1 : c;
+    const art = c === 12 || c === 13 ? 1 : c;
     const key = `ground_${art}`;
     const meta = PROPS[key as keyof typeof PROPS];
     const fill = ({
@@ -758,7 +759,7 @@ export class GameScene extends Phaser.Scene {
   private buildPlatforms() {
     const c = this.chapter.id;
     // PRUEBA ch11: no plat_*_11 textures exist — use ch10's (Angelo delivers art).
-    const art = c === 11 ? 10 : c === 12 ? 1 : c;
+    const art = c === 11 ? 10 : c === 12 || c === 13 ? 1 : c;
     for (const p of this.level.platforms) {
       const key = `${PLATFORM_ART[p.prop]}_${art}`;
       const meta = PROPS[key as keyof typeof PROPS];
@@ -783,7 +784,7 @@ export class GameScene extends Phaser.Scene {
   private buildProps() {
     const L = this.level;
     // PRUEBA ch11: no spikes_11 texture exists — use ch10's (Angelo delivers art).
-    const spikesKey = `spikes_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 ? 1 : this.chapter.id}`;
+    const spikesKey = `spikes_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id}`;
     const spikes = PROPS[spikesKey as keyof typeof PROPS];
     for (const s of L.spikes) {
       const w = spikes.width * 0.8;

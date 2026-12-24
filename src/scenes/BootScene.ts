@@ -61,7 +61,7 @@ export class BootScene extends Phaser.Scene {
     if (lv) {
       const m = /^(\d+)-(\d+)$/.exec(lv);
       index = m ? LEVELS.findIndex((l) => l.chapter === Number(m[1]) && l.stage === Number(m[2])) : Number(lv);
-    } else if (ch >= 1 && ch <= LAST_CHAPTER) index = (ch - 1) * 2;
+    } else if (ch >= 1 && ch <= LAST_CHAPTER) index = LEVELS.findIndex((l) => l.chapter === ch);
     if (index >= 0 && index < LEVELS.length) {
       this.scene.start("Game", { level: index });
       return;

@@ -152,6 +152,7 @@ export class Mechanics {
     for (const z of level.ziplines) this.addZipline(z);
     for (const f of level.poundFloors) this.addPoundFloor(f);
     for (const c of level.crystalDoors) this.addCrystalDoor(c);
+    for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
     const world = scene.physics.world;
@@ -162,7 +163,7 @@ export class Mechanics {
 
   private prop(name: string) {
     // PRUEBA ch11: no *_11 art exists yet — use ch10's as placeholder (Angelo delivers art).
-    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 ? 1 : this.chapter.id}`;
+    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id}`;
   }
 
   // ----------------------------------------------------------------- build

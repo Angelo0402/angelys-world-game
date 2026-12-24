@@ -34,8 +34,10 @@ export const BG11_FG = { w: 3840, h: 2161, ty: 0.55 };
 export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
-export const LAST_CHAPTER: ChapterId = 12;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+export const LAST_CHAPTER: ChapterId = 13;
+/** Chapter de pruebas (Angelo 2026-12-24): features nuevos viven aqui, no en levels reales. */
+export const TEST_CHAPTER: ChapterId = 13;
 export type MusicTrack =
   | "music_title"
   | "music_forest"
@@ -248,6 +250,19 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     grip: 1,
     ambient: { color: 0xfff27a, count: 78 },
   },
+  13: {
+    id: 13,
+    name: "Chapter de Pruebas",
+    splash: "splash1",
+    background: "bg1",
+    music: "music_forest",
+    enemies: ["mushroom"],
+    maxAlive: 1,
+    spawnEvery: 9,
+    pitKind: "pit",
+    grip: 1,
+    ambient: { color: 0xfff27a, count: 40 },
+  },
 };
 
 /**
@@ -328,6 +343,7 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 11, stage: 2, name: "Graveyard Depths", mode: "run", goal: "coins", need: 12, terrain: "cliffs", seed: 163, pieces: [], tip: "Down, up, down, up — break the chests and grab the coins!" },
   // F13 PRUEBA: chapter piloto corto completo (inicio -> cueva secreta opcional -> portal abierto).
   { chapter: 12, stage: 1, name: "Pound the Hollow", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 167, pieces: [], tip: "Hold DOWN in the air: GROUND POUND!" },
+  { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump y zipline aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 
 export const LAST_LEVEL = LEVELS.length - 1;

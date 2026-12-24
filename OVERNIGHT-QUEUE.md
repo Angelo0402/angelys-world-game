@@ -399,3 +399,5 @@ El loop toma el PRIMER item de esta lista en cada corrida, lo hace, lo verifica 
 - 2026-11-08 21:58: Angelo confirmó montar el loop, jefe final primero.
 - 2026-11-08 21:59: Angelo aclaró que las "páginas web" de las poses son los MANIQUÍS Shisei.
 - 2026-11-09 ~02:14: primera corrida del loop. Código: v71 (special_v3 fuera, 205.0 MB, commit local 0edf015). Sprites: candidato idle Crystal Beast #1 listo para veredicto (10 fr, transparente real, estilo más detallado que el flat actual).
+
+- **Chapter de pruebas v121 PRUEBA (Angelo 2026-12-24):** F15 cristal fuera de 2-1, F7 zipline fuera de 1-1, wall-jump gateado solo chapter 13. Nuevo chapter 13 "Chapter de Pruebas" 13-1 selectable siempre, secciones rotuladas 1 CRISTAL / 2 WALL JUMP / 3 ZIPLINE, portal reach. Levels reales limpios (harness 1-1/2-1 zip=0 crystal=0). Harness 13-1: cristal open=true, wall-jump kick vy<-500, zipline grabbed+viaje, 0 errores. GIF goals/angely-s-world-game/files/angelys-chapter-pruebas-gameplay-PRUEBA.gif. APK v121 254.64 MB MD5 477ca852a22979af4b0431768c2e537a versionCode 83. Veredicto telefono pendiente.
