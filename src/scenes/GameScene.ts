@@ -2114,7 +2114,7 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.enemies) e.remove();
     this.projectiles.clear(true, true);
     this.portal.swallow(p.sprite, () => {
-      if (this.info.index < LAST_LEVEL) {
+      if (this.info.index < LAST_LEVEL && this.info.chapter !== 14) { // ch14 fin: no caer en pruebas 13-1
         const next = this.info.index + 1;
         unlockLevel(next);
         if (this.info.boss) updateSave({ cleared: true });

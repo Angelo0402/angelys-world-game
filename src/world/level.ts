@@ -793,8 +793,8 @@ function buildPearlLagoon(info: LevelInfo): LevelDef {
     L.hearts.push({ x: 1500, y: GROUND_Y - 300 });
     // Burbuja 1 (tutorial): sube, guia derecha, JUMP revienta a plataforma.
     L.bubbleVents.push({ x: 2100, y: GROUND_Y, topY: 185, coralX: 2330 });
-    L.platforms.push({ x: 2550, y: GROUND_Y - 300, prop: "plat_float" });
-    L.hearts.push({ x: 2550, y: GROUND_Y - 360 });
+    L.platforms.push({ x: 2500, y: GROUND_Y - 300, prop: "plat_float" });
+    L.hearts.push({ x: 2500, y: GROUND_Y - 360 });
     L.checkpoints.push({ x: 3000, y: GROUND_Y });
     L.spikes.push({ x: 3600, y: GROUND_Y }, { x: 4300, y: GROUND_Y });
     L.platforms.push(
@@ -807,8 +807,8 @@ function buildPearlLagoon(info: LevelInfo): LevelDef {
     L.checkpoints.push({ x: 5900, y: GROUND_Y });
     // Burbuja 2: mas alta, corazon arriba.
     L.bubbleVents.push({ x: 6500, y: GROUND_Y, topY: 150, coralX: 6730 });
-    L.platforms.push({ x: 6950, y: GROUND_Y - 330, prop: "plat_float" });
-    L.hearts.push({ x: 6950, y: GROUND_Y - 390 });
+    L.platforms.push({ x: 6900, y: GROUND_Y - 330, prop: "plat_float" });
+    L.hearts.push({ x: 6900, y: GROUND_Y - 390 });
     L.portal = { x: 7900, y: GROUND_Y };
     L.width = 8300;
     return L;
@@ -823,8 +823,8 @@ function buildPearlLagoon(info: LevelInfo): LevelDef {
   );
   L.gems.push({ x: 2200, y: GROUND_Y - 300 });
   L.bubbleVents.push({ x: 2900, y: GROUND_Y, topY: 170, coralX: 3130 });
-  L.platforms.push({ x: 3350, y: GROUND_Y - 315, prop: "plat_float" });
-  L.gems.push({ x: 3350, y: GROUND_Y - 375 });
+  L.platforms.push({ x: 3300, y: GROUND_Y - 315, prop: "plat_float" });
+  L.gems.push({ x: 3300, y: GROUND_Y - 375 });
   L.checkpoints.push({ x: 3800, y: GROUND_Y });
   L.spikes.push({ x: 4400, y: GROUND_Y }, { x: 5100, y: GROUND_Y }, { x: 5800, y: GROUND_Y });
   L.platforms.push(
@@ -836,13 +836,13 @@ function buildPearlLagoon(info: LevelInfo): LevelDef {
   L.mines.push({ x: 6400, y: GROUND_Y - 180, dx: 160, dy: 0, period: 2.8, phase: 0 });
   L.checkpoints.push({ x: 6800, y: GROUND_Y });
   L.bubbleVents.push({ x: 7300, y: GROUND_Y, topY: 150, coralX: 7530 });
-  L.platforms.push({ x: 7750, y: GROUND_Y - 330, prop: "plat_float" });
-  L.gems.push({ x: 7750, y: GROUND_Y - 390 });
+  L.platforms.push({ x: 7700, y: GROUND_Y - 330, prop: "plat_float" });
+  L.gems.push({ x: 7700, y: GROUND_Y - 390 });
   L.springs.push({ x: 8300, y: GROUND_Y });
   L.walls.push({ x: 8480, y: GROUND_Y, blocks: 3 });
   L.bubbleVents.push({ x: 8900, y: GROUND_Y, topY: 170, coralX: 9130 });
-  L.platforms.push({ x: 9350, y: GROUND_Y - 315, prop: "plat_float" });
-  L.gems.push({ x: 9350, y: GROUND_Y - 375 });
+  L.platforms.push({ x: 9300, y: GROUND_Y - 315, prop: "plat_float" });
+  L.gems.push({ x: 9300, y: GROUND_Y - 375 });
   L.hearts.push({ x: 6800, y: GROUND_Y - 60 });
   L.portal = { x: 9800, y: GROUND_Y };
   L.width = 10100;

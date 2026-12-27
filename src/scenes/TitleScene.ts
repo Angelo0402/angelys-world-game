@@ -315,7 +315,7 @@ export class TitleScene extends Phaser.Scene {
         const pw = 280, ph = 56;
         const px = infoX + k * (pw + 16);
         const py = 52;
-        const open = l.index <= save.level;
+        const open = id === 13 || id === 14 || l.index <= save.level; // pruebas + ch14 PRUEBA abiertos
         const pill = this.add.container(px + pw / 2, py);
         const g = this.add.graphics();
         const draw = (focus: boolean) => {
