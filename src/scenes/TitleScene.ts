@@ -231,7 +231,7 @@ export class TitleScene extends Phaser.Scene {
       const x = 0;
       const ch = CHAPTERS[id];
       const stages = levelsOf(id);
-      const locked = id !== 13 && stages[0].index > save.level; // chapter de pruebas siempre selectable
+      const locked = id !== 13 && id !== 14 && stages[0].index > save.level; // pruebas + ch14 PRUEBA siempre selectable
       const card = this.add.container(x, y);
       const frame = this.add.graphics();
       const gold = id === 5 ? 0xd2a4ff : 0xffd36b;

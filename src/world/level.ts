@@ -147,6 +147,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 14 ? buildPearlLagoon(info)
     : info.chapter === 13 ? buildTestChapter(info)
     : info.chapter === 12 ? buildPoundingHollow(info)
     : info.chapter === 11 ? buildGraveyard(info, r)
@@ -769,6 +770,83 @@ export function groundAt(ground: Segment[], x: number, margin = 0) {
 
 export function groundY(ground: Segment[], x: number, margin = 0): number | null {
   return groundAt(ground, x, margin)?.y ?? null;
+}
+
+
+/** Chapter 14 PRUEBA — The Pearl Lagoon (Angelo 2026-12-27).
+ * Chapter nuevo completo que continua el juego (no rebuild). Dos stages
+ * hand-laid, arte cap.7 reusado, 0 sprites nuevos, Angely intacta.
+ * F21 burbuja es la mecanica central: cada vent sube a plataforma alta
+ * opcional (corazon/gema) y el suelo siempre sigue abierto al portal —
+ * fallar la burbuja nunca bloquea el level. */
+function buildPearlLagoon(info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });
+  if (info.stage === 1) {
+    // 14-1 Clam Cove: intro burbuja -> hops/spikes -> burbuja alta -> portal.
+    g(-200, 8600, GROUND_Y);
+    L.signs.push({ x: 500, y: 110, text: "THE PEARL LAGOON" });
+    L.platforms.push(
+      { x: 1100, y: GROUND_Y - 125, prop: "plat_log" },
+      { x: 1500, y: GROUND_Y - 240, prop: "plat_float" },
+    );
+    L.hearts.push({ x: 1500, y: GROUND_Y - 300 });
+    // Burbuja 1 (tutorial): sube, guia derecha, JUMP revienta a plataforma.
+    L.bubbleVents.push({ x: 2100, y: GROUND_Y, topY: 185, coralX: 2330 });
+    L.platforms.push({ x: 2550, y: GROUND_Y - 300, prop: "plat_float" });
+    L.hearts.push({ x: 2550, y: GROUND_Y - 360 });
+    L.checkpoints.push({ x: 3000, y: GROUND_Y });
+    L.spikes.push({ x: 3600, y: GROUND_Y }, { x: 4300, y: GROUND_Y });
+    L.platforms.push(
+      { x: 3600, y: GROUND_Y - 135, prop: "plat_medium" },
+      { x: 4300, y: GROUND_Y - 135, prop: "plat_medium" },
+      { x: 4950, y: GROUND_Y - 125, prop: "plat_log" },
+    );
+    L.springs.push({ x: 5400, y: GROUND_Y });
+    L.walls.push({ x: 5580, y: GROUND_Y, blocks: 3 });
+    L.checkpoints.push({ x: 5900, y: GROUND_Y });
+    // Burbuja 2: mas alta, corazon arriba.
+    L.bubbleVents.push({ x: 6500, y: GROUND_Y, topY: 150, coralX: 6730 });
+    L.platforms.push({ x: 6950, y: GROUND_Y - 330, prop: "plat_float" });
+    L.hearts.push({ x: 6950, y: GROUND_Y - 390 });
+    L.portal = { x: 7900, y: GROUND_Y };
+    L.width = 8300;
+    return L;
+  }
+  // 14-2 Pearl Falls: 6 gemas, 3 en suelo/plataformas, 3 via burbuja.
+  g(-200, 10200, GROUND_Y);
+  L.signs.push({ x: 500, y: 110, text: "PEARL FALLS" });
+  L.gems.push({ x: 1200, y: GROUND_Y - 60 });
+  L.platforms.push(
+    { x: 1800, y: GROUND_Y - 125, prop: "plat_log" },
+    { x: 2200, y: GROUND_Y - 240, prop: "plat_float" },
+  );
+  L.gems.push({ x: 2200, y: GROUND_Y - 300 });
+  L.bubbleVents.push({ x: 2900, y: GROUND_Y, topY: 170, coralX: 3130 });
+  L.platforms.push({ x: 3350, y: GROUND_Y - 315, prop: "plat_float" });
+  L.gems.push({ x: 3350, y: GROUND_Y - 375 });
+  L.checkpoints.push({ x: 3800, y: GROUND_Y });
+  L.spikes.push({ x: 4400, y: GROUND_Y }, { x: 5100, y: GROUND_Y }, { x: 5800, y: GROUND_Y });
+  L.platforms.push(
+    { x: 4400, y: GROUND_Y - 135, prop: "plat_medium" },
+    { x: 5100, y: GROUND_Y - 135, prop: "plat_medium" },
+    { x: 5800, y: GROUND_Y - 135, prop: "plat_medium" },
+  );
+  L.gems.push({ x: 5100, y: GROUND_Y - 195 });
+  L.mines.push({ x: 6400, y: GROUND_Y - 180, dx: 160, dy: 0, period: 2.8, phase: 0 });
+  L.checkpoints.push({ x: 6800, y: GROUND_Y });
+  L.bubbleVents.push({ x: 7300, y: GROUND_Y, topY: 150, coralX: 7530 });
+  L.platforms.push({ x: 7750, y: GROUND_Y - 330, prop: "plat_float" });
+  L.gems.push({ x: 7750, y: GROUND_Y - 390 });
+  L.springs.push({ x: 8300, y: GROUND_Y });
+  L.walls.push({ x: 8480, y: GROUND_Y, blocks: 3 });
+  L.bubbleVents.push({ x: 8900, y: GROUND_Y, topY: 170, coralX: 9130 });
+  L.platforms.push({ x: 9350, y: GROUND_Y - 315, prop: "plat_float" });
+  L.gems.push({ x: 9350, y: GROUND_Y - 375 });
+  L.hearts.push({ x: 6800, y: GROUND_Y - 60 });
+  L.portal = { x: 9800, y: GROUND_Y };
+  L.width = 10100;
+  return L;
 }
 
 /** Chapter de pruebas 13-1 (Angelo 2026-12-24): F15 crystal, wall jump y

@@ -165,7 +165,7 @@ export class Mechanics {
 
   private prop(name: string) {
     // PRUEBA ch11: no *_11 art exists yet — use ch10's as placeholder (Angelo delivers art).
-    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id}`;
+    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id === 14 ? 7 : this.chapter.id}`;
   }
 
   // ----------------------------------------------------------------- build

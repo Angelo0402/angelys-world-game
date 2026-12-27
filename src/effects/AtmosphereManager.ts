@@ -74,6 +74,7 @@ export class AtmosphereManager {
       // until Angelo passes the schematic GIF verdict.
       case 11: this.buildGraveyard(); break;
       case 12: this.buildForest(); break; // F13 PRUEBA: reusa cap.1
+      case 14: this.buildSunken(); break; // Pearl Lagoon PRUEBA: reusa cap.7
       default: break;
     }
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.onUpdate, this);

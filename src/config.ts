@@ -34,8 +34,8 @@ export const BG11_FG = { w: 3840, h: 2161, ty: 0.55 };
 export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
-export const LAST_CHAPTER: ChapterId = 13;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+export const LAST_CHAPTER: ChapterId = 14;
 /** Chapter de pruebas (Angelo 2026-12-24): features nuevos viven aqui, no en levels reales. */
 export const TEST_CHAPTER: ChapterId = 13;
 export type MusicTrack =
@@ -250,6 +250,22 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     grip: 1,
     ambient: { color: 0xfff27a, count: 78 },
   },
+  // Chapter 14 PRUEBA (Angelo 2026-12-27): chapter nuevo completo, continua
+  // el juego. Reusa arte/sonido/enemigos del Sunken Temple (0 sprites nuevos,
+  // Angely intacta). F21 burbuja vive aqui, no solo en pruebas 13-1.
+  14: {
+    id: 14,
+    name: "The Pearl Lagoon",
+    splash: "splash7",
+    background: "bg7",
+    music: "music_sea",
+    enemies: ["jellyfish", "anglerfish", "crab", "jellyfish"],
+    maxAlive: 4,
+    spawnEvery: 1.8,
+    pitKind: "pit",
+    grip: 1,
+    ambient: { color: 0x9ff5ff, count: 110 },
+  },
   13: {
     id: 13,
     name: "Chapter de Pruebas",
@@ -343,6 +359,8 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 11, stage: 2, name: "Graveyard Depths", mode: "run", goal: "coins", need: 12, terrain: "cliffs", seed: 163, pieces: [], tip: "Down, up, down, up — break the chests and grab the coins!" },
   // F13 PRUEBA: chapter piloto corto completo (inicio -> cueva secreta opcional -> portal abierto).
   { chapter: 12, stage: 1, name: "Pound the Hollow", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 167, pieces: [], tip: "Hold DOWN in the air: GROUND POUND!" },
+  { chapter: 14, stage: 1, name: "Clam Cove", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 179, pieces: [], tip: "Ride the clam bubbles up. Steer, then JUMP to pop!" },
+  { chapter: 14, stage: 2, name: "Pearl Falls", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 181, pieces: [], tip: "Find 6 star gems. Bubbles carry you to the high ones!" },
   { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline, Burbuja", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump, zipline y burbuja aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 

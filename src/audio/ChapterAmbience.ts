@@ -387,6 +387,7 @@ export class ChapterAmbience {
           wind: { type: 'bandpass', freq: 700, gain: 0.05, lfoHz: 0.06, lfoDepth: 0.018 },
           events: [{ min: 4, max: 8, play: (at) => bird(at, 3200, 0.03) }],
         };
+      case 14: // Pearl Lagoon PRUEBA reusa sea
       case 7: // Sea temple — waves + bubbles.
         return {
           wind: { type: 'lowpass', freq: 500, gain: 0.08, lfoHz: 0.08, lfoDepth: 0.05 },
