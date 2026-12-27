@@ -367,7 +367,7 @@ export class GameScene extends Phaser.Scene {
     // While she is on a ladder, skip platform collision entirely (the
     // ladder owns her Y; she passes through the top platform both ways).
     // Off the ladder the collider behaves exactly as before.
-    this.physics.add.collider(this.player.rect, this.platformGroup, undefined, () => !this.player.climbing && !this.player.ziplining);
+    this.physics.add.collider(this.player.rect, this.platformGroup, undefined, () => !this.player.climbing && !this.player.ziplining && !this.player.bubbling);
     this.physics.add.collider(this.enemyGroup, this.groundGroup);
     this.physics.add.collider(this.enemyGroup, this.platformGroup);
     this.mech.colliders(this.player, this.enemyGroup, this.groundGroup);
@@ -378,6 +378,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.player.ladders = L.ladders;
     this.player.ziplines = L.ziplines;
+    this.player.bubbleVents = L.bubbleVents;
     this.physics.add.overlap(this.player.rect, this.enemyGroup, (_p, e) => this.onPlayerTouchEnemy(e as Phaser.GameObjects.Rectangle));
     this.physics.add.overlap(this.player.rect, this.projectiles, (_p, pr) => this.onProjectileHitPlayer(pr as Phaser.Physics.Arcade.Sprite));
     this.physics.add.overlap(this.projectiles, this.groundGroup, (pr) => this.impactProjectile(pr as Phaser.Physics.Arcade.Sprite));

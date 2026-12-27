@@ -343,7 +343,7 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 11, stage: 2, name: "Graveyard Depths", mode: "run", goal: "coins", need: 12, terrain: "cliffs", seed: 163, pieces: [], tip: "Down, up, down, up — break the chests and grab the coins!" },
   // F13 PRUEBA: chapter piloto corto completo (inicio -> cueva secreta opcional -> portal abierto).
   { chapter: 12, stage: 1, name: "Pound the Hollow", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 167, pieces: [], tip: "Hold DOWN in the air: GROUND POUND!" },
-  { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump y zipline aqui, no en levels reales" },
+  { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline, Burbuja", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump, zipline y burbuja aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 
 export const LAST_LEVEL = LEVELS.length - 1;

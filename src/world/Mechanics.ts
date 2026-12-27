@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -121,6 +121,7 @@ export class Mechanics {
   private ziplines: {def:ZiplineDef; pulley:Phaser.GameObjects.Graphics}[] = [];
   private poundFloors: PoundFloor[] = [];
   private crystalDoors: CrystalDoor[] = [];
+  private bubbleVents: { def: BubbleVentDef; g: Phaser.GameObjects.Graphics }[] = [];
   /** True while the yellow crate-push hint toast is on screen (v81). */
   private crateHintVisible = false;
   private swordWarned = false;
@@ -152,6 +153,7 @@ export class Mechanics {
     for (const z of level.ziplines) this.addZipline(z);
     for (const f of level.poundFloors) this.addPoundFloor(f);
     for (const c of level.crystalDoors) this.addCrystalDoor(c);
+    for (const b of level.bubbleVents) this.addBubbleVent(b);
     for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
@@ -428,6 +430,16 @@ export class Mechanics {
     this.ziplines.push({def,pulley});
     this.hints.push({x:def.x0-420,text:"Jump to grab the zipline! JUMP again to let go",shown:false});
   }
+  /** F21: clam + coral drawn by code; bubble circle follows Player state. */
+  private addBubbleVent(def: BubbleVentDef) {
+    const g = this.scene.add.graphics().setDepth(58);
+    this.bubbleVents.push({ def, g });
+    this.hints.push({ x: def.x - 460, y: def.y, text: "Walk into the bubble! Steer, JUMP pops it", shown: false });
+  }
+  bubbleState() {
+    const p = this.scene.player;
+    return this.bubbleVents.map((b) => ({ x: b.def.x, bubbling: !!p?.bubbling, bubbleY: p?.bubblePoint ? Math.round(p.bubblePoint.y) : null }));
+  }
   colliders(player: Player, enemyGroup: Phaser.Physics.Arcade.Group, ground: Phaser.Physics.Arcade.StaticGroup) {
     const p = this.scene.physics;
     p.add.collider(player.rect, this.wallGroup);
@@ -616,6 +628,29 @@ export class Mechanics {
       const pt=player.ziplining?player.ziplinePoint:null;
       const px=pt?.x??z.def.x0, py=pt?.y??z.def.y0;
       z.pulley.clear().lineStyle(4,0x222222,1).strokeCircle(px,py,13).lineStyle(3,0xffd94d,1).lineBetween(px,py+10,px,py+24);
+    }
+    for (const b of this.bubbleVents) {
+      const g = b.g, d = b.def;
+      g.clear();
+      // clam shell at vent
+      g.fillStyle(0xf2a7c3, 1).fillEllipse(d.x, d.y - 14, 110, 44);
+      g.fillStyle(0xffd3e4, 1).fillEllipse(d.x, d.y - 30, 92, 36);
+      g.lineStyle(3, 0xc96f96, 1).strokeEllipse(d.x, d.y - 22, 104, 42);
+      g.fillStyle(0xffffff, 1).fillCircle(d.x, d.y - 34, 11);
+      // coral spikes (pop hazard, visual only)
+      g.fillStyle(0xff7a9e, 1);
+      for (const dx of [-42, -14, 14, 42]) g.fillTriangle(d.coralX + dx - 13, d.y, d.coralX + dx + 13, d.y, d.coralX + dx, d.y - 78);
+      g.fillStyle(0xffb3c8, 1);
+      for (const dx of [-28, 0, 28]) g.fillTriangle(d.coralX + dx - 10, d.y, d.coralX + dx + 10, d.y, d.coralX + dx, d.y - 52);
+      // bubble: riding, or waiting bobbing over the clam
+      const pt = player.bubbling ? player.bubblePoint : { x: d.x, y: d.y - 72 + Math.sin(time / 420) * 7 };
+      if (pt) {
+        const r = 74 + Math.sin(time / 260) * 3;
+        g.fillStyle(0x9fe6ff, 0.16).fillCircle(pt.x, pt.y, r);
+        g.lineStyle(4, 0xcdf3ff, 0.95).strokeCircle(pt.x, pt.y, r);
+        g.lineStyle(3, 0xffffff, 0.9).beginPath().arc(pt.x, pt.y, r - 13, -2.4, -1.5, false).strokePath();
+        g.fillStyle(0xffffff, 0.85).fillCircle(pt.x - 30, pt.y - 38, 7);
+      }
     }
     for (const h of this.hints) {
       if (h.shown || (h.when && !h.when())) continue;

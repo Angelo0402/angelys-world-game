@@ -7,7 +7,7 @@ import { Barks } from "../audio/barks";
 import { MAX_HEARTS, WEAPON_ORDER, type WeaponId } from "../config";
 import type { FrameInput } from "../input/controls";
 import type { GameScene } from "../scenes/GameScene";
-import type { LadderDef, ZiplineDef } from "../world/level";
+import type { BubbleVentDef, LadderDef, ZiplineDef } from "../world/level";
 import { MotionPolish } from "./motionPolish";
 
 /**
@@ -124,6 +124,12 @@ export class Player {
   climbing = false;
   ziplines: ZiplineDef[] = [];
   ziplining = false;
+  /** F21 bubble lift (Angelo 2026-12-27): vents handed by scene (13-1 pilot). */
+  bubbleVents: BubbleVentDef[] = [];
+  bubbling = false;
+  bubblePoint: { x: number; y: number } | null = null;
+  private bubbleVent?: BubbleVentDef;
+  private bubbleReadyAt = 0;
   /** F13 ground pound: straight slam down, impact on landing. */
   pounding = false;
   ziplinePoint: {x:number;y:number}|null = null;
@@ -425,7 +431,7 @@ export class Player {
 
     // --- F13 ground pound (Angelo 2026-12-23): air + DOWN = straight slam.
     // Before zipline/ladder grabs so DOWN cannot snap her onto either.
-    if (!grounded && this.state === "normal" && !this.swim && !this.climbing && !this.ziplining && input.downHeld && body.velocity.y > -350) {
+    if (!grounded && this.state === "normal" && !this.swim && !this.climbing && !this.ziplining && !this.bubbling && input.downHeld && body.velocity.y > -350) {
       if (!this.pounding) { this.pounding = true; Audio.sfx("jump"); }
       body.setMaxVelocity(800, 1500);
       body.setVelocity(0, 1500);
@@ -435,6 +441,47 @@ export class Player {
       return;
     }
     if (this.pounding && grounded) this.pounding = false;
+
+    // --- F21 bubble lift (Angelo approved 2026-12-27, pilot 13-1) ---
+    if (this.bubbling && this.bubbleVent && this.bubblePoint) {
+      const v = this.bubbleVent;
+      const pop = (vy: number) => {
+        this.bubbling = false; this.bubbleVent = undefined;
+        const px = this.bubblePoint!.x, py = this.bubblePoint!.y;
+        this.bubblePoint = null; this.bubbleReadyAt = time + 3000;
+        body.setAllowGravity(true);
+        body.setVelocity(input.axis * 280, vy);
+        this.jumpStart = time; this.jumpCut = false;
+        Audio.sfx("spring");
+        this.scene.fx("fx_spark", "hit", px, py, 0.5, 0x9fe6ff);
+        this.sync(time);
+      };
+      if (input.jumpPressed) { pop(-780); return; }
+      this.bubblePoint.y -= 155 * dt;
+      this.bubblePoint.x = Phaser.Math.Clamp(this.bubblePoint.x + input.axis * 175 * dt, v.x - 280, v.x + 420);
+      if (input.axis !== 0) this.facing = input.axis > 0 ? 1 : -1;
+      // Coral pops it: fall to the ground, no heart loss (proposal rule).
+      if (Math.abs(this.bubblePoint.x - v.coralX) < 78 && this.bubblePoint.y > v.y - 150) { pop(-120); return; }
+      if (this.bubblePoint.y <= v.topY) { pop(-460); return; }
+      body.x = this.bubblePoint.x - body.width / 2;
+      body.y = this.bubblePoint.y - body.height / 2;
+      body.setVelocity(input.axis * 175, -155);
+      this.setAnim("angely", "idle");
+      if (Math.random() < 0.3) this.scene.fx("fx_spark", "hit", this.bubblePoint.x, this.bubblePoint.y + 62, 0.12, 0x9fe6ff);
+      this.sync(time); return;
+    } else if (this.state === "normal" && !this.swim && !this.climbing && !this.ziplining && !input.jumpPressed && time >= this.bubbleReadyAt) {
+      for (const v of this.bubbleVents) {
+        if (Math.hypot(this.x - v.x, body.center.y - (v.y - 72)) < 82) {
+          this.bubbling = true; this.bubbleVent = v;
+          this.bubblePoint = { x: v.x, y: v.y - 72 };
+          body.setAllowGravity(false); body.setVelocity(0, -155);
+          Audio.sfx("swim");
+          this.scene.toast("Bubble lift! Steer, JUMP pops it");
+          break;
+        }
+      }
+      if (this.bubbling) { this.sync(time); return; }
+    }
 
     // --- F7 zipline ---
     if (this.ziplining && this.zipDef) {

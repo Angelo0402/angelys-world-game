@@ -53,6 +53,11 @@ export interface CrystalDoorDef { x:number; y:number; doorX:number; }
 /** F7 zipline (Angelo approved 2026-12-20): cable from high start to low end. */
 export interface ZiplineDef { x0:number; y0:number; x1:number; y1:number; }
 
+/** F21 bubble lift (Angelo approved 2026-12-27): clam vent blows a big
+ * bubble; ride it up, steer sideways, JUMP pops it with an impulse.
+ * Coral pops it too (fall, no heart loss). Pilot: test chapter 13-1. */
+export interface BubbleVentDef { x:number; y:number; topY:number; coralX:number; }
+
 export interface MineDef {
   x: number;
   y: number;
@@ -83,6 +88,7 @@ export interface LevelDef {
   /** Climbable ladders (ch11 only for now). */
   ladders: LadderDef[];
   ziplines: ZiplineDef[];
+  bubbleVents: BubbleVentDef[];
   signs: { x: number; y: number; text: string }[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
@@ -132,7 +138,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], signs: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], signs: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -776,6 +782,7 @@ function buildTestChapter(_info: LevelInfo): LevelDef {
     { x: 1225, y: 120, text: "1 · CRISTAL" },
     { x: 2560, y: 90, text: "2 · WALL JUMP" },
     { x: 4400, y: 110, text: "3 · ZIPLINE" },
+    { x: 5900, y: 90, text: "4 · BURBUJA" },
   );
   // 1 crystal door (jumpable, never blocks portal)
   L.crystalDoors.push({ x: 1100, y: GROUND_Y, doorX: 1350 });
@@ -792,7 +799,11 @@ function buildTestChapter(_info: LevelInfo): LevelDef {
   L.ziplines.push({ x0: 3900, y0: 275, x1: 4900, y1: 365 });
   L.hearts.push({ x: 4750, y: 395 });
   L.checkpoints.push({ x: 5300, y: GROUND_Y });
-  L.portal = { x: 6000, y: GROUND_Y };
-  L.width = 6400;
+  // 4 bubble lift: clam vent, ride up, steer right, JUMP pop to platform
+  L.bubbleVents.push({ x: 5750, y: GROUND_Y, topY: 185, coralX: 5980 });
+  L.platforms.push({ x: 6150, y: GROUND_Y - 300, prop: "plat_float" });
+  L.hearts.push({ x: 6150, y: GROUND_Y - 360 });
+  L.portal = { x: 6650, y: GROUND_Y };
+  L.width = 7050;
   return L;
 }
