@@ -4182,6 +4182,36 @@ export const PROPS = {
     "height": 92.6,
     "surface": 0.144
   },
+  "ground_14": {
+    "file": "assets/runtime/props/ground_14.webp",
+    "width": 640,
+    "height": 160,
+    "surface": 0.01
+  },
+  "plat_l_14": {
+    "file": "assets/runtime/props/plat_l_14.webp",
+    "width": 190,
+    "height": 124.5,
+    "surface": 0.16
+  },
+  "plat_m_14": {
+    "file": "assets/runtime/props/plat_m_14.webp",
+    "width": 145,
+    "height": 95,
+    "surface": 0.16
+  },
+  "plat_s_14": {
+    "file": "assets/runtime/props/plat_s_14.webp",
+    "width": 100,
+    "height": 65.5,
+    "surface": 0.16
+  },
+  "clam14": {
+    "file": "assets/runtime/props/clam14.webp",
+    "width": 150,
+    "height": 162,
+    "surface": 0
+  },
 } as const;
 
 export const BACKDROPS = {
@@ -4195,6 +4225,8 @@ export const BACKDROPS = {
   "bg8": "assets/runtime/backdrops/bg8.jpg",
   "bg9": "assets/runtime/backdrops/bg9.jpg",
   "bg10": "assets/runtime/backdrops/bg10.jpg",
+  "bg14": "assets/runtime/backdrops/bg14.jpg",
+  "splash14": "assets/runtime/backdrops/splash14.jpg",
   "title_bg": "assets/runtime/backdrops/title_bg.jpg",
   "title_splash": "assets/runtime/backdrops/title_splash.jpg",
   "splash1": "assets/runtime/backdrops/splash1.jpg",

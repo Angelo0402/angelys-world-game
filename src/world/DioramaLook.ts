@@ -17,7 +17,7 @@ const LOOK: Record<number, { sun: number; haze: number; bounce: number }> = {
   8: { sun: 0xffc878, haze: 0x5a3a18, bounce: 0xe0a040 },
   9: { sun: 0xff8ad4, haze: 0x4a1860, bounce: 0xff64c8 },
   10: { sun: 0xd0a0ff, haze: 0x1a1438, bounce: 0xb57cff },
-  14: { sun: 0x7ad4ff, haze: 0x0d4a5a, bounce: 0x4ec8e0 }, // Pearl Lagoon reusa cap.7
+  14: { sun: 0xffe2a8, haze: 0x2a6a7a, bounce: 0xffd9a0 }, // Pearl Lagoon superficie dorada
 };
 
 export class DioramaLook {
@@ -61,7 +61,8 @@ export class DioramaLook {
     this.vignette = scene.add.image(0, 0, "vignette").setDepth(97).setDisplaySize(GAME_W + 24, GAME_H + 24).setAlpha(0.9);
 
     const groundKey = `ground_${chapter.id}`;
-    if (scene.textures.exists(groundKey)) {
+    // ch14 ground_14 es strip alto opaco: silueta near = mancha oscura, se salta.
+    if (chapter.id !== 14 && scene.textures.exists(groundKey)) {
       for (let i = 0; i < 4; i++) {
         const sil = scene.add
           .image(0, 0, groundKey)

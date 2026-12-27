@@ -251,20 +251,20 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     ambient: { color: 0xfff27a, count: 78 },
   },
   // Chapter 14 PRUEBA (Angelo 2026-12-27): chapter nuevo completo, continua
-  // el juego. Reusa arte/sonido/enemigos del Sunken Temple (0 sprites nuevos,
+  // el juego. FIX 2026-12-27: superficie laguna, arte nuevo bg14/ground_14/plat_14/clam14,
   // Angely intacta). F21 burbuja vive aqui, no solo en pruebas 13-1.
   14: {
     id: 14,
     name: "The Pearl Lagoon",
-    splash: "splash7",
-    background: "bg7",
+    splash: "splash14",
+    background: "bg14",
     music: "music_sea",
-    enemies: ["jellyfish", "anglerfish", "crab", "jellyfish"],
+    enemies: ["crab", "beetle", "crab", "crab"],
     maxAlive: 4,
     spawnEvery: 1.8,
     pitKind: "pit",
     grip: 1,
-    ambient: { color: 0x9ff5ff, count: 110 },
+    ambient: { color: 0xffe9a8, count: 70 },
   },
   13: {
     id: 13,

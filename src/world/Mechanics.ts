@@ -164,8 +164,9 @@ export class Mechanics {
   }
 
   private prop(name: string) {
-    // PRUEBA ch11: no *_11 art exists yet — use ch10's as placeholder (Angelo delivers art).
-    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id === 14 ? 7 : this.chapter.id}`;
+    // ch14: plat_*_14 nuevos; block/crate/spikes siguen _7 (sin arte nuevo todavia).
+    if (this.chapter.id === 14) return `${name}_${name.startsWith("plat") ? 14 : 7}`;
+    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id}`;
   }
 
   // ----------------------------------------------------------------- build
@@ -432,6 +433,10 @@ export class Mechanics {
   }
   /** F21: clam + coral drawn by code; bubble circle follows Player state. */
   private addBubbleVent(def: BubbleVentDef) {
+    // ch14: almeja sprite nuevo (clam14, ~150px vs Angely 112px); fallback code-drawn.
+    if (this.scene.textures.exists("clam14")) {
+      this.scene.add.image(def.x, def.y + 6, "clam14").setOrigin(0.5, 1).setDisplaySize(150, 162).setDepth(57);
+    }
     const g = this.scene.add.graphics().setDepth(58);
     this.bubbleVents.push({ def, g });
     this.hints.push({ x: def.x - 460, y: def.y, text: "Walk into the bubble! Steer, JUMP pops it", shown: false });
@@ -632,11 +637,13 @@ export class Mechanics {
     for (const b of this.bubbleVents) {
       const g = b.g, d = b.def;
       g.clear();
-      // clam shell at vent
-      g.fillStyle(0xf2a7c3, 1).fillEllipse(d.x, d.y - 14, 110, 44);
-      g.fillStyle(0xffd3e4, 1).fillEllipse(d.x, d.y - 30, 92, 36);
-      g.lineStyle(3, 0xc96f96, 1).strokeEllipse(d.x, d.y - 22, 104, 42);
-      g.fillStyle(0xffffff, 1).fillCircle(d.x, d.y - 34, 11);
+      // clam shell at vent (code fallback only when clam14 sprite missing)
+      if (!this.scene.textures.exists("clam14")) {
+        g.fillStyle(0xf2a7c3, 1).fillEllipse(d.x, d.y - 14, 110, 44);
+        g.fillStyle(0xffd3e4, 1).fillEllipse(d.x, d.y - 30, 92, 36);
+        g.lineStyle(3, 0xc96f96, 1).strokeEllipse(d.x, d.y - 22, 104, 42);
+        g.fillStyle(0xffffff, 1).fillCircle(d.x, d.y - 34, 11);
+      }
       // coral spikes (pop hazard, visual only)
       g.fillStyle(0xff7a9e, 1);
       for (const dx of [-42, -14, 14, 42]) g.fillTriangle(d.coralX + dx - 13, d.y, d.coralX + dx + 13, d.y, d.coralX + dx, d.y - 78);
