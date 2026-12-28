@@ -60,7 +60,7 @@ export interface BubbleVentDef { x:number; y:number; topY:number; coralX:number;
 
 /** F22 twin light doors (Angelo approved 2026-12-28): walk into A, exit B.
  * Same star symbol = pair. 1s cooldown, enemies never follow. */
-export interface TwinDoorDef { ax:number; ay:number; bx:number; by:number; }
+export interface TwinDoorDef { ax:number; ay:number; bx:number; by:number; symbol:"star"|"moon"|"heart"; }
 
 export interface MineDef {
   x: number;
@@ -869,7 +869,7 @@ function buildTwinLightDoors(info: LevelInfo): LevelDef {
     L.platforms.push({ x: 1200, y: GROUND_Y - 125, prop: "plat_log" }, { x: 1600, y: GROUND_Y - 240, prop: "plat_float" });
     L.hearts.push({ x: 1600, y: GROUND_Y - 300 });
     // Door pair 1 (tutorial): ground A -> high platform B, secret heart.
-    L.twinDoors.push({ ax: 2300, ay: GROUND_Y, bx: 2850, by: GROUND_Y - 300 });
+    L.twinDoors.push({ ax: 2300, ay: GROUND_Y, bx: 2850, by: GROUND_Y - 300 , symbol: "star"});
     L.platforms.push({ x: 2850, y: GROUND_Y - 300, prop: "plat_float" });
     L.hearts.push({ x: 2850, y: GROUND_Y - 360 });
     L.checkpoints.push({ x: 3400, y: GROUND_Y });
@@ -879,7 +879,7 @@ function buildTwinLightDoors(info: LevelInfo): LevelDef {
     L.walls.push({ x: 5580, y: GROUND_Y, blocks: 3 });
     L.checkpoints.push({ x: 6000, y: GROUND_Y });
     // Door pair 2: ground A -> high B heart, drop back to ground.
-    L.twinDoors.push({ ax: 6600, ay: GROUND_Y, bx: 7150, by: GROUND_Y - 330 });
+    L.twinDoors.push({ ax: 6600, ay: GROUND_Y, bx: 7150, by: GROUND_Y - 330 , symbol: "moon"});
     L.platforms.push({ x: 7150, y: GROUND_Y - 330, prop: "plat_float" });
     L.hearts.push({ x: 7150, y: GROUND_Y - 390 });
     L.portal = { x: 7900, y: GROUND_Y };
@@ -892,7 +892,7 @@ function buildTwinLightDoors(info: LevelInfo): LevelDef {
   L.gems.push({ x: 1200, y: GROUND_Y - 60 });
   L.platforms.push({ x: 1800, y: GROUND_Y - 125, prop: "plat_log" }, { x: 2200, y: GROUND_Y - 240, prop: "plat_float" });
   L.gems.push({ x: 2200, y: GROUND_Y - 300 });
-  L.twinDoors.push({ ax: 2900, ay: GROUND_Y, bx: 3450, by: GROUND_Y - 315 });
+  L.twinDoors.push({ ax: 2900, ay: GROUND_Y, bx: 3450, by: GROUND_Y - 315 , symbol: "star"});
   L.platforms.push({ x: 3450, y: GROUND_Y - 315, prop: "plat_float" });
   L.gems.push({ x: 3450, y: GROUND_Y - 375 });
   L.checkpoints.push({ x: 4000, y: GROUND_Y });
@@ -900,12 +900,12 @@ function buildTwinLightDoors(info: LevelInfo): LevelDef {
   L.platforms.push({ x: 4600, y: GROUND_Y - 135, prop: "plat_medium" }, { x: 5300, y: GROUND_Y - 135, prop: "plat_medium" }, { x: 6000, y: GROUND_Y - 135, prop: "plat_medium" });
   L.gems.push({ x: 5300, y: GROUND_Y - 195 });
   L.checkpoints.push({ x: 6700, y: GROUND_Y });
-  L.twinDoors.push({ ax: 7200, ay: GROUND_Y, bx: 7750, by: GROUND_Y - 330 });
+  L.twinDoors.push({ ax: 7200, ay: GROUND_Y, bx: 7750, by: GROUND_Y - 330 , symbol: "moon"});
   L.platforms.push({ x: 7750, y: GROUND_Y - 330, prop: "plat_float" });
   L.gems.push({ x: 7750, y: GROUND_Y - 390 });
   L.springs.push({ x: 8400, y: GROUND_Y });
   L.walls.push({ x: 8580, y: GROUND_Y, blocks: 3 });
-  L.twinDoors.push({ ax: 9000, ay: GROUND_Y, bx: 9400, by: GROUND_Y - 315 });
+  L.twinDoors.push({ ax: 9000, ay: GROUND_Y, bx: 9400, by: GROUND_Y - 315 , symbol: "heart"});
   L.platforms.push({ x: 9400, y: GROUND_Y - 315, prop: "plat_float" });
   L.gems.push({ x: 9400, y: GROUND_Y - 375 });
   L.hearts.push({ x: 6700, y: GROUND_Y - 60 });

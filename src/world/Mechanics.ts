@@ -125,6 +125,7 @@ export class Mechanics {
   private twinDoors: { def: TwinDoorDef; g: Phaser.GameObjects.Graphics }[] = [];
   private twinDoorReadyAt = 0;
   private twinDoorInside = false;
+  private twinDoorToasted = false;
   /** True while the yellow crate-push hint toast is on screen (v81). */
   private crateHintVisible = false;
   private swordWarned = false;
@@ -683,16 +684,18 @@ export class Mechanics {
           const pulse = 0.75 + Math.sin(time / 300) * 0.25;
           g.fillStyle(color, 0.18 * pulse).fillRoundedRect(x - 42, y - 150, 84, 150, 40);
           g.lineStyle(5, color, pulse).strokeRoundedRect(x - 42, y - 150, 84, 150, 40);
-          g.fillStyle(0xffffff, 0.9);
-          // star symbol (same on both = pair)
-          g.fillTriangle(x, y - 178, x - 9, y - 152, x + 9, y - 152);
-          g.fillTriangle(x, y - 140, x - 9, y - 164, x + 9, y - 164);
+          g.fillStyle(0xffffff, 0.95);
+          // symbol inside arch (same on both = pair; unique per pair)
+          const sy = y - 118;
+          if (d.def.symbol === "moon") { g.fillCircle(x, sy, 13); g.fillStyle(0x241640, 1).fillCircle(x + 7, sy - 4, 11); }
+          else if (d.def.symbol === "heart") { g.fillCircle(x - 7, sy - 4, 8); g.fillCircle(x + 7, sy - 4, 8); g.fillTriangle(x - 14, sy, x + 14, sy, x, sy + 18); }
+          else { g.fillTriangle(x, sy - 16, x - 10, sy + 8, x + 10, sy + 8); g.fillTriangle(x, sy + 14, x - 10, sy - 8, x + 10, sy - 8); }
           g.fillCircle(x - 26, y - 60 + Math.sin(time / 240 + x) * 6, 3);
           g.fillCircle(x + 28, y - 100 + Math.cos(time / 260 + x) * 6, 3);
         };
         drawDoor(d.def.ax, d.def.ay, 0xff7ac8);
         drawDoor(d.def.bx, d.def.by, 0x4de8e0);
-        const near = (x: number, y: number) => Math.abs(player.x - x) < 34 && Math.abs(player.body.bottom - y) < 40;
+        const near = (x: number, y: number) => player.grounded && player.state === "normal" && !player.climbing && !player.ziplining && !player.bubbling && !player.pounding && Math.abs(player.x - x) < 34 && Math.abs(player.body.bottom - y) < 12;
         const atA = near(d.def.ax, d.def.ay), atB = near(d.def.bx, d.def.by);
         if (atA || atB) inside = true;
         if ((atA || atB) && !this.twinDoorInside && time >= this.twinDoorReadyAt) {
@@ -703,7 +706,7 @@ export class Mechanics {
           this.twinDoorReadyAt = time + 1000;
           this.twinDoorInside = true;
           Audio.sfx("portal_enter");
-          this.scene.toast("Twin door! Same star, other side");
+          if (!this.twinDoorToasted) { this.twinDoorToasted = true; this.scene.toast("Twin door! Same symbol, other side"); }
         }
       }
       if (!inside) this.twinDoorInside = false;
