@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -122,6 +122,9 @@ export class Mechanics {
   private poundFloors: PoundFloor[] = [];
   private crystalDoors: CrystalDoor[] = [];
   private bubbleVents: { def: BubbleVentDef; g: Phaser.GameObjects.Graphics }[] = [];
+  private twinDoors: { def: TwinDoorDef; g: Phaser.GameObjects.Graphics }[] = [];
+  private twinDoorReadyAt = 0;
+  private twinDoorInside = false;
   /** True while the yellow crate-push hint toast is on screen (v81). */
   private crateHintVisible = false;
   private swordWarned = false;
@@ -154,6 +157,7 @@ export class Mechanics {
     for (const f of level.poundFloors) this.addPoundFloor(f);
     for (const c of level.crystalDoors) this.addCrystalDoor(c);
     for (const b of level.bubbleVents) this.addBubbleVent(b);
+    for (const d of level.twinDoors) this.addTwinDoor(d);
     for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
@@ -166,6 +170,7 @@ export class Mechanics {
   private prop(name: string) {
     // ch14: plat_*_14 nuevos; block/crate/spikes siguen _7 (sin arte nuevo todavia).
     if (this.chapter.id === 14) return `${name}_${name.startsWith("plat") ? 14 : 7}`;
+    if (this.chapter.id === 15) return `${name}_2`; // ch15 arte seco cap.2
     return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id}`;
   }
 
@@ -445,6 +450,15 @@ export class Mechanics {
     const p = this.scene.player;
     return this.bubbleVents.map((b) => ({ x: b.def.x, bubbling: !!p?.bubbling, bubbleY: p?.bubblePoint ? Math.round(p.bubblePoint.y) : null }));
   }
+  /** F22: code-drawn light arch + star. Pink A / turquoise B, same star. */
+  private addTwinDoor(def: TwinDoorDef) {
+    const g = this.scene.add.graphics().setDepth(57);
+    this.twinDoors.push({ def, g });
+    this.hints.push({ x: def.ax - 460, y: def.ay, text: "Walk into the light door! Same star = twin", shown: false });
+  }
+  twinDoorState() {
+    return this.twinDoors.map((d) => ({ ax: d.def.ax, bx: d.def.bx, ready: this.scene.time.now >= this.twinDoorReadyAt }));
+  }
   colliders(player: Player, enemyGroup: Phaser.Physics.Arcade.Group, ground: Phaser.Physics.Arcade.StaticGroup) {
     const p = this.scene.physics;
     p.add.collider(player.rect, this.wallGroup);
@@ -658,6 +672,41 @@ export class Mechanics {
         g.lineStyle(3, 0xffffff, 0.9).beginPath().arc(pt.x, pt.y, r - 13, -2.4, -1.5, false).strokePath();
         g.fillStyle(0xffffff, 0.85).fillCircle(pt.x - 30, pt.y - 38, 7);
       }
+    }
+    // F22 twin doors: walk-in teleport A<->B, 1s cooldown, no bounce-back
+    // (must leave the door zone before re-entry counts). Enemies untouched.
+    {
+      let inside = false;
+      for (const d of this.twinDoors) {
+        const g = d.g; g.clear();
+        const drawDoor = (x: number, y: number, color: number) => {
+          const pulse = 0.75 + Math.sin(time / 300) * 0.25;
+          g.fillStyle(color, 0.18 * pulse).fillRoundedRect(x - 42, y - 150, 84, 150, 40);
+          g.lineStyle(5, color, pulse).strokeRoundedRect(x - 42, y - 150, 84, 150, 40);
+          g.fillStyle(0xffffff, 0.9);
+          // star symbol (same on both = pair)
+          g.fillTriangle(x, y - 178, x - 9, y - 152, x + 9, y - 152);
+          g.fillTriangle(x, y - 140, x - 9, y - 164, x + 9, y - 164);
+          g.fillCircle(x - 26, y - 60 + Math.sin(time / 240 + x) * 6, 3);
+          g.fillCircle(x + 28, y - 100 + Math.cos(time / 260 + x) * 6, 3);
+        };
+        drawDoor(d.def.ax, d.def.ay, 0xff7ac8);
+        drawDoor(d.def.bx, d.def.by, 0x4de8e0);
+        const near = (x: number, y: number) => Math.abs(player.x - x) < 34 && Math.abs(player.body.bottom - y) < 40;
+        const atA = near(d.def.ax, d.def.ay), atB = near(d.def.bx, d.def.by);
+        if (atA || atB) inside = true;
+        if ((atA || atB) && !this.twinDoorInside && time >= this.twinDoorReadyAt) {
+          const tx = atA ? d.def.bx : d.def.ax;
+          const ty = atA ? d.def.by : d.def.ay;
+          player.body.reset(tx, ty - 48);
+          player.body.setVelocity(0, 0);
+          this.twinDoorReadyAt = time + 1000;
+          this.twinDoorInside = true;
+          Audio.sfx("portal_enter");
+          this.scene.toast("Twin door! Same star, other side");
+        }
+      }
+      if (!inside) this.twinDoorInside = false;
     }
     for (const h of this.hints) {
       if (h.shown || (h.when && !h.when())) continue;

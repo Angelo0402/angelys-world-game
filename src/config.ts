@@ -34,8 +34,8 @@ export const BG11_FG = { w: 3840, h: 2161, ty: 0.55 };
 export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
-export const LAST_CHAPTER: ChapterId = 14;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+export const LAST_CHAPTER: ChapterId = 15;
 /** Chapter de pruebas (Angelo 2026-12-24): features nuevos viven aqui, no en levels reales. */
 export const TEST_CHAPTER: ChapterId = 13;
 export type MusicTrack =
@@ -266,6 +266,22 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     grip: 1,
     ambient: { color: 0xffe9a8, count: 70 },
   },
+  // Chapter 15 PRUEBA (Angelo 2026-12-28): F22 puertas gemelas. Arte seco
+  // cap.2 Moonlit Ruins reusado (bg2/splash2/props _2/enemigos cap.2),
+  // 0 sprites nuevos, Angely intacta 112px. Medium: run seco, sin agua.
+  15: {
+    id: 15,
+    name: "The Twin Light Doors",
+    splash: "splash2",
+    background: "bg2",
+    music: "music_ruins",
+    enemies: ["golem", "ghost", "lantern", "skeleton"],
+    maxAlive: 4,
+    spawnEvery: 1.85,
+    pitKind: "pit",
+    grip: 1,
+    ambient: { color: 0xffd9f2, count: 90 },
+  },
   13: {
     id: 13,
     name: "Chapter de Pruebas",
@@ -361,6 +377,8 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 12, stage: 1, name: "Pound the Hollow", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 167, pieces: [], tip: "Hold DOWN in the air: GROUND POUND!" },
   { chapter: 14, stage: 1, name: "Clam Cove", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 179, pieces: [], tip: "Ride the clam bubbles up. Steer, then JUMP to pop!" },
   { chapter: 14, stage: 2, name: "Pearl Falls", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 181, pieces: [], tip: "Find 6 star gems. Bubbles carry you to the high ones!" },
+  { chapter: 15, stage: 1, name: "Star Door Ruins", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 191, pieces: [], tip: "Walk into a light door. Same star = its twin!" },
+  { chapter: 15, stage: 2, name: "Twin Star Vault", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 193, pieces: [], tip: "Find 6 star gems. Light doors reach the high ones!" },
   { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline, Burbuja", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump, zipline y burbuja aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 
