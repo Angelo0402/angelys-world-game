@@ -62,6 +62,12 @@ export interface BubbleVentDef { x:number; y:number; topY:number; coralX:number;
  * Same star symbol = pair. 1s cooldown, enemies never follow. */
 export interface TwinDoorDef { ax:number; ay:number; bx:number; by:number; symbol:"star"|"moon"|"heart"; }
 
+/** F23 vine bridge (Angelo approved 2026-12-28): hit the big seed on its
+ * mound (ACTION melee or projectile, F15 crystal pattern) and a vine deck
+ * grows segment by segment (~2s) from x0 to x1 at top y. Stays grown, no
+ * timer; cross on foot, walk back any time. Pink flower marks the far end. */
+export interface VineBridgeDef { seedX:number; seedY:number; x0:number; x1:number; y:number; }
+
 export interface MineDef {
   x: number;
   y: number;
@@ -94,6 +100,7 @@ export interface LevelDef {
   ziplines: ZiplineDef[];
   bubbleVents: BubbleVentDef[];
   twinDoors: TwinDoorDef[];
+  vineBridges: VineBridgeDef[];
   signs: { x: number; y: number; text: string }[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
@@ -143,7 +150,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], signs: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], signs: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -152,6 +159,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 16 ? buildBloomingVineBridge(info)
     : info.chapter === 15 ? buildTwinLightDoors(info)
     : info.chapter === 14 ? buildPearlLagoon(info)
     : info.chapter === 13 ? buildTestChapter(info)
@@ -911,6 +919,103 @@ function buildTwinLightDoors(info: LevelInfo): LevelDef {
   L.hearts.push({ x: 6700, y: GROUND_Y - 60 });
   L.portal = { x: 9800, y: GROUND_Y };
   L.width = 10100;
+  return L;
+}
+
+
+/** Chapter 16 PRUEBA — The Blooming Vine Bridge (Angelo 2026-12-28).
+ * Dry run on Enchanted Forest art (ch1): bg1/ground_1/plat_*_1/spikes_1/
+ * block_1/enemies ch1/music_forest, 0 new sprites, Angely untouched.
+ * Medium coherence: surface forest, run on dry ground/deck. Caveat: bg1
+ * has a distant background waterfall — scenery only, no water gameplay,
+ * no swim art, nothing underwater.
+ * F23: real ravines (720px gaps, far past her ~200px jump). Checkpoint
+ * before each required bridge. Falling is SAFE: a lower floor catches her
+ * (no heart loss) with a secret heart and a ladder back up the start side;
+ * the far side is walled by the next ground body, so the bridge stays the
+ * only way across. Grown bridges never retract. */
+function buildBloomingVineBridge(info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  L.bottom = 500; // lower safe floors at GROUND_Y+500 (ch11/12 pattern)
+  const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });
+  const LOW = GROUND_Y + 500;
+  if (info.stage === 1) {
+    // 16-1 Seedling Crossing (reach): intro hops -> ladder gap -> seed ->
+    // required bridge over ravine -> spikes/spring -> optional raised
+    // bridge over spikes (secret heart) -> portal. Ground path under the
+    // optional bridge stays open; it never blocks the portal.
+    g(-200, 2400, GROUND_Y);
+    L.signs.push({ x: 500, y: 110, text: "THE BLOOMING VINE BRIDGE" });
+    L.platforms.push({ x: 1200, y: GROUND_Y - 125, prop: "plat_log" }, { x: 1600, y: GROUND_Y - 240, prop: "plat_float" });
+    L.hearts.push({ x: 1600, y: GROUND_Y - 300 });
+    // Ladder gap (recovery from the lower floor) + one-way tops.
+    L.ladders.push({ x: 2500, yTop: GROUND_Y, yBottom: LOW });
+    L.platforms.push({ x: 2500, y: GROUND_Y, prop: "plat_float" }, { x: 2644, y: GROUND_Y, prop: "plat_float" });
+    g(2720, 3220, GROUND_Y);
+    L.checkpoints.push({ x: 2900, y: GROUND_Y });
+    // Required bridge: seed mound on the left edge, pink flower far side.
+    L.vineBridges.push({ seedX: 3100, seedY: GROUND_Y, x0: 3220, x1: 3940, y: GROUND_Y });
+    g(3940, 8600, GROUND_Y);
+    // Safe lower floor under the ravine: secret heart, ladder back up.
+    g(2300, 4100, LOW);
+    L.hearts.push({ x: 3580, y: LOW - 50 });
+    L.checkpoints.push({ x: 4100, y: GROUND_Y });
+    L.spikes.push({ x: 4600, y: GROUND_Y }, { x: 5300, y: GROUND_Y });
+    L.platforms.push({ x: 4600, y: GROUND_Y - 135, prop: "plat_medium" }, { x: 5300, y: GROUND_Y - 135, prop: "plat_medium" });
+    L.springs.push({ x: 5800, y: GROUND_Y });
+    L.walls.push({ x: 5980, y: GROUND_Y, blocks: 3 });
+    L.checkpoints.push({ x: 6300, y: GROUND_Y });
+    // Optional raised bridge over a spike bed: secret heart above deck.
+    L.spikes.push({ x: 6850, y: GROUND_Y }, { x: 7150, y: GROUND_Y });
+    L.vineBridges.push({ seedX: 6520, seedY: GROUND_Y, x0: 6600, x1: 7400, y: GROUND_Y - 70 });
+    L.hearts.push({ x: 7000, y: GROUND_Y - 130 });
+    L.portal = { x: 8000, y: GROUND_Y };
+    L.width = 8400;
+    return L;
+  }
+  // 16-2 The Great Bloom: 6 gems, all on main/retryable paths (bridges
+  // stay grown, so a missed bridge gem can always be re-crossed for).
+  // Secrets are hearts (lower floors + optional raised bridge), never a
+  // required gem, so the portal goal is never unfairly blocked.
+  g(-200, 2400, GROUND_Y);
+  L.signs.push({ x: 500, y: 110, text: "THE GREAT BLOOM" });
+  L.gems.push({ x: 1200, y: GROUND_Y - 60 });
+  L.platforms.push({ x: 1650, y: GROUND_Y - 125, prop: "plat_log" }, { x: 2000, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 2000, y: GROUND_Y - 300 });
+  L.ladders.push({ x: 2500, yTop: GROUND_Y, yBottom: LOW });
+  L.platforms.push({ x: 2500, y: GROUND_Y, prop: "plat_float" }, { x: 2644, y: GROUND_Y, prop: "plat_float" });
+  g(2720, 3220, GROUND_Y);
+  L.checkpoints.push({ x: 2900, y: GROUND_Y });
+  L.vineBridges.push({ seedX: 3100, seedY: GROUND_Y, x0: 3220, x1: 3940, y: GROUND_Y });
+  L.gems.push({ x: 3580, y: GROUND_Y - 60 }); // over bridge 1, collect crossing
+  g(3940, 6100, GROUND_Y);
+  g(2300, 4100, LOW);
+  L.hearts.push({ x: 3580, y: LOW - 50 }); // secret, safe-fall floor
+  L.checkpoints.push({ x: 4100, y: GROUND_Y });
+  L.spikes.push({ x: 4600, y: GROUND_Y }, { x: 5200, y: GROUND_Y }, { x: 5800, y: GROUND_Y });
+  L.platforms.push({ x: 4600, y: GROUND_Y - 135, prop: "plat_medium" }, { x: 5200, y: GROUND_Y - 135, prop: "plat_medium" }, { x: 5800, y: GROUND_Y - 135, prop: "plat_medium" });
+  L.gems.push({ x: 5200, y: GROUND_Y - 195 });
+  // Second ravine, same recovery pattern.
+  L.ladders.push({ x: 6200, yTop: GROUND_Y, yBottom: LOW });
+  L.platforms.push({ x: 6200, y: GROUND_Y, prop: "plat_float" }, { x: 6344, y: GROUND_Y, prop: "plat_float" });
+  g(6420, 6920, GROUND_Y);
+  L.checkpoints.push({ x: 6600, y: GROUND_Y });
+  L.vineBridges.push({ seedX: 6800, seedY: GROUND_Y, x0: 6920, x1: 7640, y: GROUND_Y });
+  L.gems.push({ x: 7280, y: GROUND_Y - 60 }); // over bridge 2
+  g(7640, 10800, GROUND_Y);
+  g(6000, 7800, LOW);
+  L.hearts.push({ x: 7280, y: LOW - 50 }); // secret, safe-fall floor
+  L.checkpoints.push({ x: 7800, y: GROUND_Y });
+  L.springs.push({ x: 8200, y: GROUND_Y });
+  L.walls.push({ x: 8380, y: GROUND_Y, blocks: 3 });
+  L.platforms.push({ x: 8750, y: GROUND_Y - 125, prop: "plat_log" });
+  L.gems.push({ x: 8750, y: GROUND_Y - 185 });
+  // Optional raised bridge over spikes: secret heart, ground stays open.
+  L.spikes.push({ x: 9450, y: GROUND_Y }, { x: 9750, y: GROUND_Y });
+  L.vineBridges.push({ seedX: 9120, seedY: GROUND_Y, x0: 9200, x1: 10000, y: GROUND_Y - 70 });
+  L.hearts.push({ x: 9600, y: GROUND_Y - 130 });
+  L.portal = { x: 10400, y: GROUND_Y };
+  L.width = 10800;
   return L;
 }
 

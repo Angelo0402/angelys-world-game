@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -77,6 +77,14 @@ interface Target {
   bridge: { rect: Phaser.GameObjects.Rectangle; img: Phaser.GameObjects.Image; y: number }[];
 }
 
+interface VineBridge {
+  def: VineBridgeDef;
+  g: Phaser.GameObjects.Graphics;
+  segs: { cx: number; body: Phaser.Physics.Arcade.StaticBody }[];
+  state: "idle" | "growing" | "grown";
+  growStart: number;
+  lastLeaf: number;
+}
 interface CrystalDoor { def: CrystalDoorDef; body: Phaser.GameObjects.Rectangle; slab: Phaser.GameObjects.Graphics; crystal: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; open: boolean; }
 interface PoundFloor { def: Spot; body: Phaser.GameObjects.Rectangle; parts: Phaser.GameObjects.Image[]; outline: Phaser.GameObjects.Graphics; broken: boolean; }
 interface Hint {
@@ -108,6 +116,8 @@ export class Mechanics {
   readonly moverGroup: Phaser.Physics.Arcade.Group;
   readonly bridgeGroup: Phaser.Physics.Arcade.StaticGroup;
   readonly crystalGroup: Phaser.Physics.Arcade.StaticGroup;
+  /** F23 vine decks: player-only one-way group (enemies never walk the deck). */
+  readonly vineGroup: Phaser.Physics.Arcade.StaticGroup;
   private scene: GameScene;
   private chapter: ChapterDef;
   private walls: Wall[] = [];
@@ -123,6 +133,7 @@ export class Mechanics {
   private crystalDoors: CrystalDoor[] = [];
   private bubbleVents: { def: BubbleVentDef; g: Phaser.GameObjects.Graphics }[] = [];
   private twinDoors: { def: TwinDoorDef; g: Phaser.GameObjects.Graphics }[] = [];
+  private vineBridges: VineBridge[] = [];
   private twinDoorReadyAt = 0;
   private twinDoorInside = false;
   private twinDoorToasted = false;
@@ -144,6 +155,7 @@ export class Mechanics {
     this.moverGroup = scene.physics.add.group({ allowGravity: false, immovable: true });
     this.bridgeGroup = scene.physics.add.staticGroup();
     this.crystalGroup = scene.physics.add.staticGroup();
+    this.vineGroup = scene.physics.add.staticGroup();
     ensureTargetTexture(scene);
     ensureUrchinTexture(scene);
 
@@ -159,6 +171,7 @@ export class Mechanics {
     for (const c of level.crystalDoors) this.addCrystalDoor(c);
     for (const b of level.bubbleVents) this.addBubbleVent(b);
     for (const d of level.twinDoors) this.addTwinDoor(d);
+    for (const v of level.vineBridges) this.addVineBridge(v);
     for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
@@ -172,7 +185,8 @@ export class Mechanics {
     // ch14: plat_*_14 nuevos; block/crate/spikes siguen _7 (sin arte nuevo todavia).
     if (this.chapter.id === 14) return `${name}_${name.startsWith("plat") ? 14 : 7}`;
     if (this.chapter.id === 15) return `${name}_2`; // ch15 arte seco cap.2
-    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id}`;
+    // ch16 arte seco cap.1 (block_1/crate_1/plat_*_1), como ch12/13.
+    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 || this.chapter.id === 16 ? 1 : this.chapter.id}`;
   }
 
   // ----------------------------------------------------------------- build
@@ -466,6 +480,7 @@ export class Mechanics {
     p.add.collider(player.rect, this.crateGroup);
     p.add.collider(player.rect, this.moverGroup);
     p.add.collider(player.rect, this.bridgeGroup);
+    p.add.collider(player.rect, this.vineGroup);
     p.add.collider(this.crateGroup, ground);
     p.add.collider(this.crateGroup, this.wallGroup);
     p.add.collider(this.crateGroup, this.crateGroup);
@@ -711,6 +726,7 @@ export class Mechanics {
       }
       if (!inside) this.twinDoorInside = false;
     }
+    this.updateVineBridges(time);
     for (const h of this.hints) {
       if (h.shown || (h.when && !h.when())) continue;
       if (player.x > h.x && player.x < h.x + 420 && (h.y === undefined || Math.abs(player.body.bottom - h.y) < 300)) {
@@ -740,12 +756,15 @@ export class Mechanics {
     for (const m of this.movers) out.push({ x0: m.body.left, x1: m.body.right, y: m.body.top });
     for (const c of this.crumbles) if (c.state !== "gone") out.push({ x0: c.x - 44, x1: c.x + 44, y: c.y });
     for (const t of this.targets) if (t.hit) for (const b of t.bridge) out.push({ x0: b.rect.x - 64, x1: b.rect.x + 64, y: b.rect.y - 14 });
+    for (const v of this.vineBridges) if (v.state !== "idle") out.push({ x0: v.def.x0, x1: v.def.x0 + this.vineTip(v, this.scene.time.now), y: v.def.y });
     return out;
   }
 
   /** True when x is inside a standing wall (no ground spawns there). */
   blocked(x: number, margin = 60) {
-    return this.walls.some((w) => !w.broken && !w.def.hang && Math.abs(w.def.x - x) < BLOCK_W / 2 + margin);
+    if (this.walls.some((w) => !w.broken && !w.def.hang && Math.abs(w.def.x - x) < BLOCK_W / 2 + margin)) return true;
+    // F23: no enemy spawns on a seed mound or the flower anchor.
+    return this.vineBridges.some((v) => Math.abs(v.def.seedX - x) < margin + 60 || Math.abs(v.def.x1 - x) < margin + 40);
   }
 
   /** PRUEBA ch11: true once the breakable wall near x has been smashed (used
@@ -905,6 +924,7 @@ export class Mechanics {
    *  block breaks. */
   hammerAt(r: Phaser.Geom.Rectangle) {
     if (this.crystalAt(r)) return true;
+    if (this.vineAt(r)) return true;
     let hit = false;
     for (const w of this.walls) {
       if (w.broken || !w.def.breakable) continue;
@@ -1001,6 +1021,7 @@ export class Mechanics {
   /** Sword against a cracked wall just clinks. */
   swordAt(r: Phaser.Geom.Rectangle) {
     if (this.crystalAt(r)) return true;
+    if (this.vineAt(r)) return true;
     for (const w of this.walls) {
       if (w.broken || !w.def.breakable) continue;
       const wr = new Phaser.Geom.Rectangle(w.def.x - BLOCK_W / 2, w.def.y - w.def.blocks * BLOCK_H, BLOCK_W, w.def.blocks * BLOCK_H);
@@ -1018,6 +1039,7 @@ export class Mechanics {
 
   /** Arrow vs star targets. Returns true if one was hit. */
   arrowAt(r: Phaser.Geom.Rectangle) {
+    if (this.vineAt(r)) return true;
     for (const t of this.targets) {
       if (t.hit) continue;
       const tr = new Phaser.Geom.Rectangle(t.img.x - 38, t.img.y - 38, 76, 76);
@@ -1043,9 +1065,180 @@ export class Mechanics {
     return false;
   }
 
+  // ---------------------------------------------------------------- F23 vine bridge
+
+  /** F23: seed mound + sprout at the left edge; deck segments are one-way
+   * bodies in bridgeGroup, disabled until the growing tip reaches them.
+   * The seed hit zone rides crystalGroup so projectile/arrow overlaps in
+   * GameScene trigger it exactly like the F15 crystal. 0 new sprites:
+   * everything is code-drawn Graphics + Phaser leaf particles. */
+  private addVineBridge(def: VineBridgeDef) {
+    const g = this.scene.add.graphics().setDepth(13.7);
+    const segW = 90;
+    const n = Math.max(1, Math.ceil((def.x1 - def.x0) / segW));
+    const segs: VineBridge["segs"] = [];
+    for (let i = 0; i < n; i++) {
+      const cx = def.x0 + (i + 0.5) * segW;
+      const { body } = this.oneWayBody(cx, def.y, segW + 6, this.vineGroup);
+      body.enable = false;
+      segs.push({ cx, body: body as unknown as Phaser.Physics.Arcade.StaticBody });
+    }
+    const zone = this.scene.add.rectangle(def.seedX, def.seedY - 46, 96, 110).setVisible(false);
+    this.crystalGroup.add(zone);
+    const v: VineBridge = { def, g, segs, state: "idle", growStart: 0, lastLeaf: 0 };
+    this.vineBridges.push(v);
+    this.hints.push({ x: def.seedX - 460, y: def.seedY, text: "Hit the big seed! A vine bridge will grow", shown: false, when: () => v.state === "idle" });
+  }
+
+  /** QA state: [{x0,x1,grown,growing}] per bridge. */
+  vineBridgeState() {
+    return this.vineBridges.map((v) => ({ x0: v.def.x0, x1: v.def.x1, grown: v.state === "grown", growing: v.state === "growing" }));
+  }
+
+  /** Growing tip x (x0 idle, x1 grown, linear over ~2s while growing). */
+  private vineTip(v: VineBridge, time: number): number {
+    if (v.state === "idle") return v.def.x0;
+    if (v.state === "grown") return v.def.x1;
+    const k = Math.min(1, (time - v.growStart) / 2000);
+    return v.def.x0 + k * (v.def.x1 - v.def.x0);
+  }
+
+  /** F23: any weapon hit on the seed starts the growth, once, forever. */
+  vineAt(r: Phaser.Geom.Rectangle): boolean {
+    for (const v of this.vineBridges) {
+      if (v.state !== "idle") continue;
+      const sr = new Phaser.Geom.Rectangle(v.def.seedX - 48, v.def.seedY - 101, 96, 110);
+      if (!Phaser.Geom.Rectangle.Overlaps(r, sr)) continue;
+      v.state = "growing";
+      v.growStart = this.scene.time.now;
+      v.lastLeaf = 0;
+      Audio.sfx("target_hit");
+      this.scene.fx("fx_spark", "hit", v.def.seedX, v.def.seedY - 46, 0.5, 0xb8ff9a);
+      this.leafBurst(v.def.seedX, v.def.seedY - 50, 14);
+      this.scene.toast("The vine bridge is growing!");
+      return true;
+    }
+    return false;
+  }
+
+  private leafBurst(x: number, y: number, count: number) {
+    const emitter = this.scene.add.particles(x, y, "dot", {
+      lifespan: { min: 500, max: 1000 },
+      speed: { min: 30, max: 110 },
+      angle: { min: 0, max: 360 },
+      scale: { start: 0.55, end: 0 },
+      alpha: { start: 0.95, end: 0 },
+      tint: [0x57c84d, 0x8fe06a, 0x2e7d32, 0xc6f29a],
+      gravityY: 130,
+      quantity: count,
+    });
+    emitter.setDepth(58);
+    emitter.explode(count);
+    this.scene.time.delayedCall(1100, () => emitter.destroy());
+  }
+
+  private updateVineBridges(time: number) {
+    for (const v of this.vineBridges) {
+      const d = v.def;
+      if (v.state === "growing") {
+        const tip = this.vineTip(v, time);
+        for (const s of v.segs) if (!s.body.enable && s.cx <= tip) s.body.enable = true;
+        if (time - v.lastLeaf > 110) {
+          v.lastLeaf = time;
+          this.leafBurst(tip, d.y - 8, 5);
+        }
+        if (tip >= d.x1) {
+          v.state = "grown";
+          for (const s of v.segs) s.body.enable = true;
+          Audio.sfx("bridge_rise");
+          this.leafBurst(d.x1, d.y - 30, 18);
+          this.scene.fx("fx_spark", "hit", d.x1, d.y - 34, 0.55, 0xff9ad4);
+          this.scene.toast("The vine bridge bloomed! Cross it");
+        }
+      }
+      this.drawVineBridge(v, time);
+    }
+  }
+
+  /** Code-drawn: mound + big seed + sprout (left), dark-green deck with
+   * cream edge + leaves (grown part only), pink flower at the far end
+   * (bud while growing/idle, open bloom once grown). */
+  private drawVineBridge(v: VineBridge, time: number) {
+    const d = v.def;
+    const g = v.g;
+    g.clear();
+    const tip = this.vineTip(v, time);
+    // Deck: thick dark-green vine band under a cream top edge at y.
+    if (tip > d.x0 + 4) {
+      const sag = (x: number) => Math.sin(((x - d.x0) / Math.max(1, d.x1 - d.x0)) * Math.PI) * 10;
+      g.fillStyle(0x1e5631, 1);
+      g.beginPath();
+      g.moveTo(d.x0, d.y + 2);
+      for (let x = d.x0; x <= tip; x += 30) g.lineTo(x, d.y + 2 + sag(x));
+      g.lineTo(tip, d.y + 2 + sag(tip));
+      for (let x = tip; x >= d.x0; x -= 30) g.lineTo(x, d.y + 30 + sag(x));
+      g.closePath().fillPath();
+      // Cream walkable edge.
+      g.lineStyle(5, 0xfff3d6, 1);
+      g.beginPath();
+      g.moveTo(d.x0, d.y + 1);
+      for (let x = d.x0; x <= tip; x += 30) g.lineTo(x, d.y + 1 + sag(x) * 0.35);
+      g.lineTo(tip, d.y + 1 + sag(tip) * 0.35);
+      g.strokePath();
+      // Twisted vine strands + leaves along the deck.
+      g.lineStyle(3, 0x2e7d32, 0.9);
+      g.beginPath();
+      for (let x = d.x0; x <= tip; x += 24) {
+        const yy = d.y + 16 + sag(x) + Math.sin(x / 46) * 5;
+        if (x === d.x0) g.moveTo(x, yy); else g.lineTo(x, yy);
+      }
+      g.strokePath();
+      for (let x = d.x0 + 40; x < tip - 10; x += 78) {
+        const up = Math.floor(x / 78) % 2 === 0;
+        const ly = d.y + (up ? -6 : 34) + sag(x);
+        g.fillStyle(up ? 0x57c84d : 0x3d9b4f, 1).fillEllipse(x, ly, 34, 15);
+        g.fillStyle(0x8fe06a, 0.9).fillEllipse(x + 12, ly + (up ? 5 : -5), 22, 11);
+      }
+      // Growing tip bud.
+      if (v.state === "growing") {
+        g.fillStyle(0x8fe06a, 1).fillCircle(tip, d.y + 8, 13);
+        g.fillStyle(0xff9ad4, 1).fillCircle(tip + 6, d.y - 2, 7);
+      }
+    }
+    // Far-end anchor post + pink flower (destination marker).
+    g.fillStyle(0x4a3220, 1).fillRect(d.x1 - 7, d.y - 6, 14, 44);
+    const bloom = v.state === "grown" ? 1 : 0.45;
+    const fx = d.x1, fy = d.y - 26;
+    g.lineStyle(4, 0x2e7d32, 1).lineBetween(fx, d.y, fx, fy + 8);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.sin(time / 600) * 0.08;
+      g.fillStyle(0xff7ac8, 0.95).fillEllipse(fx + Math.cos(a) * 15 * bloom, fy + Math.sin(a) * 15 * bloom, 24 * bloom, 15 * bloom);
+    }
+    g.fillStyle(0xffe27a, 1).fillCircle(fx, fy, 8 * bloom + 2);
+    // Seed mound + big seed + sprout (left anchor). Pulses while idle.
+    const pulse = v.state === "idle" ? 1 + Math.sin(time / 280) * 0.05 : 1;
+    g.fillStyle(0x4a3220, 1).fillEllipse(d.seedX, d.seedY + 2, 118, 34);
+    g.fillStyle(0x5d4028, 1).fillEllipse(d.seedX, d.seedY - 4, 92, 28);
+    if (v.state === "idle") {
+      g.lineStyle(3, 0xb8ff9a, 0.55 + Math.sin(time / 280) * 0.3).strokeCircle(d.seedX, d.seedY - 46, 52 * pulse);
+    }
+    g.fillStyle(0x7a4a21, 1).fillEllipse(d.seedX, d.seedY - 44, 62 * pulse, 80 * pulse);
+    g.fillStyle(0x9a6530, 1).fillEllipse(d.seedX - 10, d.seedY - 58, 34 * pulse, 48 * pulse);
+    g.lineStyle(3, 0x5d3413, 0.9);
+    g.beginPath().arc(d.seedX, d.seedY - 44, 22 * pulse, -1.2, 1.2, false).strokePath();
+    // Sprout leaves on top.
+    const sway = Math.sin(time / 420 + d.seedX) * 4;
+    g.lineStyle(4, 0x2e7d32, 1).lineBetween(d.seedX, d.seedY - 82 * pulse, d.seedX + sway, d.seedY - 104);
+    g.fillStyle(0x57c84d, 1).fillEllipse(d.seedX - 16 + sway, d.seedY - 106, 36, 16);
+    g.fillStyle(0x8fe06a, 1).fillEllipse(d.seedX + 16 + sway, d.seedY - 112, 36, 16);
+  }
+
   /** Unhit targets in front of the archer, for gentle auto-aim. */
   aimPoints(): { x: number; y: number }[] {
-    return this.targets.filter((t) => !t.hit).map((t) => ({ x: t.img.x, y: t.img.y }));
+    return [
+      ...this.targets.filter((t) => !t.hit).map((t) => ({ x: t.img.x, y: t.img.y })),
+      ...this.vineBridges.filter((v) => v.state === "idle").map((v) => ({ x: v.def.seedX, y: v.def.seedY - 46 })),
+    ];
   }
 }
 

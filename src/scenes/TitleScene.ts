@@ -231,7 +231,7 @@ export class TitleScene extends Phaser.Scene {
       const x = 0;
       const ch = CHAPTERS[id];
       const stages = levelsOf(id);
-      const locked = id !== 13 && id !== 14 && id !== 15 && stages[0].index > save.level; // pruebas + ch14/15 PRUEBA selectable
+      const locked = id !== 13 && id !== 14 && id !== 15 && id !== 16 && stages[0].index > save.level; // pruebas + ch14/15/16 PRUEBA selectable
       const card = this.add.container(x, y);
       const frame = this.add.graphics();
       const gold = id === 5 ? 0xd2a4ff : 0xffd36b;
@@ -315,7 +315,7 @@ export class TitleScene extends Phaser.Scene {
         const pw = 280, ph = 56;
         const px = infoX + k * (pw + 16);
         const py = 52;
-        const open = id === 13 || id === 14 || id === 15 || l.index <= save.level; // pruebas + ch14/15 PRUEBA abiertos
+        const open = id === 13 || id === 14 || id === 15 || id === 16 || l.index <= save.level; // pruebas + ch14/15/16 PRUEBA abiertos
         const pill = this.add.container(px + pw / 2, py);
         const g = this.add.graphics();
         const draw = (focus: boolean) => {

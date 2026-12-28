@@ -348,6 +348,7 @@ export class ChapterAmbience {
       }
     };
     switch (chapter) {
+      case 16: // Vine bridge PRUEBA reusa forest
       case 12: // F13 PRUEBA reusa forest
       case 1: // Forest — birds + wind + leaves.
         return {

@@ -76,6 +76,7 @@ export class AtmosphereManager {
       case 12: this.buildForest(); break; // F13 PRUEBA: reusa cap.1
       case 14: this.buildForest(); break; // Pearl Lagoon superficie: sol/mariposas, NO underwater
       case 15: this.buildRuins(); break; // Twin doors: ruinas secas cap.2
+      case 16: this.buildForest(); break; // Vine bridge: bosque seco cap.1
       default: break;
     }
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.onUpdate, this);

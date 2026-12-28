@@ -19,6 +19,7 @@ const LOOK: Record<number, { sun: number; haze: number; bounce: number }> = {
   10: { sun: 0xd0a0ff, haze: 0x1a1438, bounce: 0xb57cff },
   14: { sun: 0xffe2a8, haze: 0x2a6a7a, bounce: 0xffd9a0 }, // Pearl Lagoon superficie dorada
   15: { sun: 0xffc4e8, haze: 0x3a2a68, bounce: 0xff9ad4 }, // Twin doors, ruinas secas cap.2
+  16: { sun: 0xffe8a8, haze: 0x4a7a3a, bounce: 0x9ad45a }, // Vine bridge, bosque seco cap.1
 };
 
 export class DioramaLook {
@@ -61,7 +62,7 @@ export class DioramaLook {
       .setDepth(86);
     this.vignette = scene.add.image(0, 0, "vignette").setDepth(97).setDisplaySize(GAME_W + 24, GAME_H + 24).setAlpha(0.9);
 
-    const groundKey = `ground_${chapter.id === 15 ? 2 : chapter.id}`;
+    const groundKey = `ground_${chapter.id === 15 ? 2 : chapter.id === 16 ? 1 : chapter.id}`; // ch16 ground_1
     // ch14 ground_14 es strip alto opaco: silueta near = mancha oscura, se salta.
     if (chapter.id !== 14 && scene.textures.exists(groundKey)) {
       for (let i = 0; i < 4; i++) {
