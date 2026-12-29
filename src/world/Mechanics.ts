@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -134,6 +134,12 @@ export class Mechanics {
   private bubbleVents: { def: BubbleVentDef; g: Phaser.GameObjects.Graphics }[] = [];
   private twinDoors: { def: TwinDoorDef; g: Phaser.GameObjects.Graphics }[] = [];
   private vineBridges: VineBridge[] = [];
+  private darkZones: DarkZoneDef[] = [];
+  private darkOverlays: Phaser.GameObjects.Rectangle[] = [];
+  private darkFx?: Phaser.GameObjects.Graphics;
+  private darkHalo?: Phaser.GameObjects.Image;
+  private darkAlpha = 0;
+  private darkToasted = false;
   private twinDoorReadyAt = 0;
   private twinDoorInside = false;
   private twinDoorToasted = false;
@@ -172,6 +178,26 @@ export class Mechanics {
     for (const b of level.bubbleVents) this.addBubbleVent(b);
     for (const d of level.twinDoors) this.addTwinDoor(d);
     for (const v of level.vineBridges) this.addVineBridge(v);
+    this.darkZones = level.darkZones;
+    if (this.darkZones.length) {
+      // F24: screen-space darkness (depth 90, below vignette 97/HUD scene);
+      // halo + fireflies draw above it (91) so Angely/path stay readable.
+      for (const z of this.darkZones)
+        this.darkOverlays.push(scene.add.rectangle((z.x0 + z.x1) / 2, 250, z.x1 - z.x0, 1300, 0x060818, 1).setDepth(90).setAlpha(0));
+      this.darkFx = scene.add.graphics().setDepth(91).setBlendMode(Phaser.BlendModes.ADD);
+      if (!scene.textures.exists("firefly_halo")) {
+        const tex = scene.textures.createCanvas("firefly_halo", 440, 440);
+        const ctx = tex?.getContext();
+        if (ctx) {
+          const grad = ctx.createRadialGradient(220, 220, 40, 220, 220, 220);
+          grad.addColorStop(0, "rgba(255,233,168,0)");
+          grad.addColorStop(0.35, "rgba(255,233,168,0.55)");
+          grad.addColorStop(1, "rgba(255,217,122,0)");
+          ctx.fillStyle = grad; ctx.fillRect(0, 0, 440, 440); tex?.refresh();
+        }
+      }
+      this.darkHalo = scene.add.image(0, 0, "firefly_halo").setDepth(91).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    }
     for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
@@ -184,7 +210,7 @@ export class Mechanics {
   private prop(name: string) {
     // ch14: plat_*_14 nuevos; block/crate/spikes siguen _7 (sin arte nuevo todavia).
     if (this.chapter.id === 14) return `${name}_${name.startsWith("plat") ? 14 : 7}`;
-    if (this.chapter.id === 15) return `${name}_2`; // ch15 arte seco cap.2
+    if (this.chapter.id === 15 || this.chapter.id === 17) return `${name}_2`; // ch15/17 arte seco cap.2
     // ch16 arte seco cap.1 (block_1/crate_1/plat_*_1), como ch12/13.
     return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 || this.chapter.id === 16 ? 1 : this.chapter.id}`;
   }
@@ -727,6 +753,7 @@ export class Mechanics {
       if (!inside) this.twinDoorInside = false;
     }
     this.updateVineBridges(time);
+    this.updateDarkZones(player, time);
     for (const h of this.hints) {
       if (h.shown || (h.when && !h.when())) continue;
       if (player.x > h.x && player.x < h.x + 420 && (h.y === undefined || Math.abs(player.body.bottom - h.y) < 300)) {
@@ -743,6 +770,44 @@ export class Mechanics {
       if (Math.abs(player.x - w.def.x) < 430 && Math.abs(player.body.bottom - w.def.y) < 320) {
         w.barked = true;
         this.scene.barkBreakableWall();
+      }
+    }
+  }
+
+  /** F24 state for harness/QA. */
+  darkZoneState() {
+    return { zones: this.darkZones.length, alpha: +this.darkAlpha.toFixed(2) };
+  }
+
+  /** F24: darkness fades in inside a zone, out on exit (no timer).
+   * Halo always around Angely; fireflies pulse along the safe path. */
+  private updateDarkZones(player: Player, time: number) {
+    if (!this.darkOverlays.length || !this.darkFx) return;
+    const inside = this.darkZones.some((z) => player.x >= z.x0 && player.x <= z.x1);
+    const target = inside ? 0.78 : 0;
+    this.darkAlpha += (target - this.darkAlpha) * 0.06;
+    if (Math.abs(target - this.darkAlpha) < 0.01) this.darkAlpha = target;
+    for (const o of this.darkOverlays) o.setAlpha(this.darkAlpha);
+    const g = this.darkFx; g.clear();
+    if (this.darkAlpha < 0.02) { this.darkHalo?.setAlpha(0); return; }
+    if (inside && !this.darkToasted) { this.darkToasted = true; this.scene.toast("Follow the fireflies!"); }
+    // Halo: layered warm glow, never blind.
+    const hx = player.x, hy = player.body.center.y - 10, pulse = 1 + Math.sin(time / 320) * 0.06;
+    this.darkHalo?.setPosition(hx, hy).setScale(pulse).setAlpha(Math.min(1, this.darkAlpha));
+    // Fireflies: bobbing dots along each zone path, brighter near Angely.
+    for (const z of this.darkZones) {
+      const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i < z.path.length - 1; i++)
+        for (let k = 0; k < 4; k++)
+          pts.push({ x: z.path[i].x + (z.path[i + 1].x - z.path[i].x) * k / 4, y: z.path[i].y + (z.path[i + 1].y - z.path[i].y) * k / 4 });
+      pts.push(z.path[z.path.length - 1]);
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const fx = p.x + Math.sin(time / 500 + i * 1.7) * 14;
+        const fy = p.y + Math.cos(time / 420 + i * 2.3) * 10;
+        const tw = 0.55 + 0.45 * Math.sin(time / 280 + i * 2.1);
+        g.fillStyle(0xfff27a, 0.35 * tw).fillCircle(fx, fy, 20);
+        g.fillStyle(0xfffbd8, 0.95 * tw).fillCircle(fx, fy, 6);
       }
     }
   }

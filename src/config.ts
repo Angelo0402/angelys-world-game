@@ -34,8 +34,8 @@ export const BG11_FG = { w: 3840, h: 2161, ty: 0.55 };
 export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
-export const LAST_CHAPTER: ChapterId = 16;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+export const LAST_CHAPTER: ChapterId = 17;
 /** Chapter de pruebas (Angelo 2026-12-24): features nuevos viven aqui, no en levels reales. */
 export const TEST_CHAPTER: ChapterId = 13;
 export type MusicTrack =
@@ -299,6 +299,21 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     grip: 1,
     ambient: { color: 0xb8ff9a, count: 90 },
   },
+  // Chapter 17 PRUEBA (Angelo 2026-12-28): F24 luciérnagas guía.
+  // Arte seco cap.2 Moonlit Ruins reusado, 0 sprites nuevos, Angely 112px.
+  17: {
+    id: 17,
+    name: "The Firefly Hollow",
+    splash: "splash2",
+    background: "bg2",
+    music: "music_ruins",
+    enemies: ["golem", "ghost", "lantern", "skeleton"],
+    maxAlive: 4,
+    spawnEvery: 1.9,
+    pitKind: "pit",
+    grip: 1,
+    ambient: { color: 0xfff27a, count: 90 },
+  },
   13: {
     id: 13,
     name: "Chapter de Pruebas",
@@ -398,6 +413,8 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 15, stage: 2, name: "Twin Star Vault", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 193, pieces: [], tip: "Find 6 star gems. Light doors reach the high ones!" },
   { chapter: 16, stage: 1, name: "Seedling Crossing", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 197, pieces: [], tip: "Hit the big seed! A vine bridge will grow" },
   { chapter: 16, stage: 2, name: "The Great Bloom", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 199, pieces: [], tip: "Find 6 star gems. Grow vine bridges to cross!" },
+  { chapter: 17, stage: 1, name: "Firefly Path", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 211, pieces: [], tip: "Follow the fireflies through the dark!" },
+  { chapter: 17, stage: 2, name: "The Dark Hollow", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 223, pieces: [], tip: "Find 6 star gems. Fireflies mark the safe way!" },
   { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline, Burbuja", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump, zipline y burbuja aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 

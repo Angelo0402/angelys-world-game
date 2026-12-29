@@ -358,6 +358,7 @@ export class ChapterAmbience {
             { min: 3, max: 7, play: (at) => this.noiseBurst(at, 0.35, 0.03, 'bandpass', 1200, 0.8) },
           ],
         };
+      case 17: // Firefly hollow reusa ruins
       case 15: // Twin doors reusa ruins
       case 2: // Ruins — soft wind + water drips + faint drone.
         return {

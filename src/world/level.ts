@@ -68,6 +68,11 @@ export interface TwinDoorDef { ax:number; ay:number; bx:number; by:number; symbo
  * timer; cross on foot, walk back any time. Pink flower marks the far end. */
 export interface VineBridgeDef { seedX:number; seedY:number; x0:number; x1:number; y:number; }
 
+/** F24 firefly guide (Angelo approved 2026-12-28): dark stretch x0..x1.
+ * Overlay darkens, Angely always keeps a light halo, fireflies along
+ * `path` mark the safe route. Leaving = normal light, no timer. */
+export interface DarkZoneDef { x0:number; x1:number; path:{x:number;y:number}[]; }
+
 export interface MineDef {
   x: number;
   y: number;
@@ -101,6 +106,7 @@ export interface LevelDef {
   bubbleVents: BubbleVentDef[];
   twinDoors: TwinDoorDef[];
   vineBridges: VineBridgeDef[];
+  darkZones: DarkZoneDef[];
   signs: { x: number; y: number; text: string }[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
@@ -150,7 +156,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], signs: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], signs: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -159,6 +165,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 17 ? buildFireflyHollow(info)
     : info.chapter === 16 ? buildBloomingVineBridge(info)
     : info.chapter === 15 ? buildTwinLightDoors(info)
     : info.chapter === 14 ? buildPearlLagoon(info)
@@ -1016,6 +1023,75 @@ function buildBloomingVineBridge(info: LevelInfo): LevelDef {
   L.hearts.push({ x: 9600, y: GROUND_Y - 130 });
   L.portal = { x: 10400, y: GROUND_Y };
   L.width = 10800;
+  return L;
+}
+
+
+/** Chapter 17 PRUEBA — The Firefly Hollow (Angelo 2026-12-28).
+ * Dry run, Moonlit Ruins art (ch2), 0 new sprites, Angely untouched.
+ * F24: dark stretches, halo always on Angely, firefly path = safe route
+ * up platforms to secret heart / gems. Ground stays walkable under the
+ * path (spikes off-path punish blind running, checkpoint before each
+ * dark stretch, secret optional, portal/goal never blocked). */
+function buildFireflyHollow(info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });
+  if (info.stage === 1) {
+    g(-200, 8600, GROUND_Y);
+    L.signs.push({ x: 500, y: 110, text: "THE FIREFLY HOLLOW" });
+    L.platforms.push({ x: 1200, y: GROUND_Y - 125, prop: "plat_log" }, { x: 1600, y: GROUND_Y - 240, prop: "plat_float" });
+    L.hearts.push({ x: 1600, y: GROUND_Y - 300 });
+    L.checkpoints.push({ x: 2300, y: GROUND_Y });
+    // Dark stretch 1: fireflies climb platforms to secret heart, then down.
+    const path1 = [2650, 3050, 3450, 3850, 4250, 4650].map((x, i) => ({ x, y: GROUND_Y - [70, 195, 310, 310, 195, 70][i] }));
+    L.darkZones.push({ x0: 2600, x1: 5200, path: path1 });
+    L.platforms.push(
+      { x: 3050, y: GROUND_Y - 125, prop: "plat_log" },
+      { x: 3450, y: GROUND_Y - 240, prop: "plat_float" },
+      { x: 3850, y: GROUND_Y - 240, prop: "plat_float" },
+      { x: 4250, y: GROUND_Y - 125, prop: "plat_log" },
+    );
+    L.hearts.push({ x: 3650, y: GROUND_Y - 300 }); // secret, firefly path
+    L.spikes.push({ x: 3250, y: GROUND_Y }, { x: 4050, y: GROUND_Y }, { x: 4850, y: GROUND_Y });
+    L.checkpoints.push({ x: 5400, y: GROUND_Y });
+    L.spikes.push({ x: 6000, y: GROUND_Y });
+    L.platforms.push({ x: 6000, y: GROUND_Y - 135, prop: "plat_medium" });
+    L.springs.push({ x: 6500, y: GROUND_Y });
+    L.walls.push({ x: 6680, y: GROUND_Y, blocks: 3 });
+    L.portal = { x: 7600, y: GROUND_Y };
+    L.width = 8000;
+    return L;
+  }
+  // 17-2: 6 gems — 2 lit, 2 on firefly paths, 2 lit high. Hearts secret.
+  g(-200, 11200, GROUND_Y);
+  L.signs.push({ x: 500, y: 110, text: "THE DARK HOLLOW" });
+  L.gems.push({ x: 1200, y: GROUND_Y - 60 });
+  L.platforms.push({ x: 1650, y: GROUND_Y - 125, prop: "plat_log" }, { x: 2000, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 2000, y: GROUND_Y - 300 });
+  L.checkpoints.push({ x: 2400, y: GROUND_Y });
+  const pathA = [2750, 3150, 3550, 3950, 4350].map((x, i) => ({ x, y: GROUND_Y - [70, 195, 310, 195, 70][i] }));
+  L.darkZones.push({ x0: 2700, x1: 4800, path: pathA });
+  L.platforms.push({ x: 3150, y: GROUND_Y - 125, prop: "plat_log" }, { x: 3550, y: GROUND_Y - 240, prop: "plat_float" }, { x: 3950, y: GROUND_Y - 125, prop: "plat_log" });
+  L.gems.push({ x: 3550, y: GROUND_Y - 300 }); // firefly path gem
+  L.spikes.push({ x: 3350, y: GROUND_Y }, { x: 4150, y: GROUND_Y });
+  L.checkpoints.push({ x: 5000, y: GROUND_Y });
+  L.spikes.push({ x: 5600, y: GROUND_Y }, { x: 6200, y: GROUND_Y });
+  L.platforms.push({ x: 5600, y: GROUND_Y - 135, prop: "plat_medium" }, { x: 6200, y: GROUND_Y - 135, prop: "plat_medium" });
+  L.gems.push({ x: 6200, y: GROUND_Y - 195 });
+  L.springs.push({ x: 6700, y: GROUND_Y });
+  L.walls.push({ x: 6880, y: GROUND_Y, blocks: 3 });
+  L.checkpoints.push({ x: 7200, y: GROUND_Y });
+  const pathB = [7550, 7950, 8350, 8750, 9150].map((x, i) => ({ x, y: GROUND_Y - [70, 195, 310, 195, 70][i] }));
+  L.darkZones.push({ x0: 7500, x1: 9600, path: pathB });
+  L.platforms.push({ x: 7950, y: GROUND_Y - 125, prop: "plat_log" }, { x: 8350, y: GROUND_Y - 240, prop: "plat_float" }, { x: 8750, y: GROUND_Y - 125, prop: "plat_log" });
+  L.gems.push({ x: 8350, y: GROUND_Y - 300 }); // firefly path gem
+  L.hearts.push({ x: 7950, y: GROUND_Y - 185 }); // secret
+  L.spikes.push({ x: 8150, y: GROUND_Y }, { x: 8950, y: GROUND_Y });
+  L.checkpoints.push({ x: 9800, y: GROUND_Y });
+  L.platforms.push({ x: 10200, y: GROUND_Y - 125, prop: "plat_log" });
+  L.gems.push({ x: 10200, y: GROUND_Y - 185 });
+  L.portal = { x: 10600, y: GROUND_Y };
+  L.width = 11000;
   return L;
 }
 
