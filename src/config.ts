@@ -34,8 +34,8 @@ export const BG11_FG = { w: 3840, h: 2161, ty: 0.55 };
 export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
-export const LAST_CHAPTER: ChapterId = 17;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
+export const LAST_CHAPTER: ChapterId = 18;
 /** Chapter de pruebas (Angelo 2026-12-24): features nuevos viven aqui, no en levels reales. */
 export const TEST_CHAPTER: ChapterId = 13;
 export type MusicTrack =
@@ -314,6 +314,21 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     grip: 1,
     ambient: { color: 0xfff27a, count: 90 },
   },
+  // Chapter 18 PRUEBA (Angelo 2026-12-30): F26 espejo de luz.
+  // Arte seco cap.1 bosque/sol reusado, 0 sprites nuevos, Angely 112px.
+  18: {
+    id: 18,
+    name: "The Mirror of Light",
+    splash: "splash1",
+    background: "bg1",
+    music: "music_forest",
+    enemies: ["mushroom", "beetle", "leafimp", "firefly"],
+    maxAlive: 4,
+    spawnEvery: 1.85,
+    pitKind: "pit",
+    grip: 1,
+    ambient: { color: 0xfff0b8, count: 90 },
+  },
   13: {
     id: 13,
     name: "Chapter de Pruebas",
@@ -415,6 +430,8 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 16, stage: 2, name: "The Great Bloom", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 199, pieces: [], tip: "Find 6 star gems. Grow vine bridges to cross!" },
   { chapter: 17, stage: 1, name: "Firefly Path", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 211, pieces: [], tip: "Follow the fireflies through the dark!" },
   { chapter: 17, stage: 2, name: "The Dark Hollow", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 223, pieces: [], tip: "Find 6 star gems. Fireflies mark the safe way!" },
+  { chapter: 18, stage: 1, name: "First Reflection", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 227, pieces: [], tip: "Hit a mirror to turn it. Guide the sunbeam!" },
+  { chapter: 18, stage: 2, name: "The Sun Crystal", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 229, pieces: [], tip: "Find 6 star gems. Mirrors wake the sun crystal!" },
   { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline, Burbuja", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump, zipline y burbuja aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 

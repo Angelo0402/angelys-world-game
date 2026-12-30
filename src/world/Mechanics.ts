@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef, type MirrorPuzzleDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -140,6 +140,7 @@ export class Mechanics {
   private darkHalo?: Phaser.GameObjects.Image;
   private darkAlpha = 0;
   private darkToasted = false;
+  private mirrorPuzzles: { def: MirrorPuzzleDef; steps: number[]; lit: boolean; g: Phaser.GameObjects.Graphics; lastHit: number }[] = [];
   private twinDoorReadyAt = 0;
   private twinDoorInside = false;
   private twinDoorToasted = false;
@@ -198,6 +199,7 @@ export class Mechanics {
       }
       this.darkHalo = scene.add.image(0, 0, "firefly_halo").setDepth(91).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
     }
+    for (const p of level.mirrorPuzzles) this.addMirrorPuzzle(p);
     for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
@@ -212,7 +214,7 @@ export class Mechanics {
     if (this.chapter.id === 14) return `${name}_${name.startsWith("plat") ? 14 : 7}`;
     if (this.chapter.id === 15 || this.chapter.id === 17) return `${name}_2`; // ch15/17 arte seco cap.2
     // ch16 arte seco cap.1 (block_1/crate_1/plat_*_1), como ch12/13.
-    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 || this.chapter.id === 16 ? 1 : this.chapter.id}`;
+    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 || this.chapter.id === 16 || this.chapter.id === 18 ? 1 : this.chapter.id}`;
   }
 
   // ----------------------------------------------------------------- build
@@ -754,6 +756,7 @@ export class Mechanics {
     }
     this.updateVineBridges(time);
     this.updateDarkZones(player, time);
+    this.updateMirrorPuzzles(time);
     for (const h of this.hints) {
       if (h.shown || (h.when && !h.when())) continue;
       if (player.x > h.x && player.x < h.x + 420 && (h.y === undefined || Math.abs(player.body.bottom - h.y) < 300)) {
@@ -809,6 +812,124 @@ export class Mechanics {
         g.fillStyle(0xfff27a, 0.35 * tw).fillCircle(fx, fy, 20);
         g.fillStyle(0xfffbd8, 0.95 * tw).fillCircle(fx, fy, 6);
       }
+    }
+  }
+
+
+  // ---------------------------------------------------------------- F26 light mirror
+
+  /** F26: code-drawn mirrors + sunbeam, 0 new sprites. Hit zone rides
+   * crystalGroup so sword/arrow/projectile ACTION hits turn a mirror. */
+  private addMirrorPuzzle(def: MirrorPuzzleDef) {
+    const g = this.scene.add.graphics().setDepth(14.5);
+    for (const m of def.mirrors) {
+      const zone = this.scene.add.rectangle(m.x, m.y, 100, 130).setVisible(false);
+      this.crystalGroup.add(zone);
+    }
+    this.mirrorPuzzles.push({ def, steps: def.mirrors.map((m) => m.step), lit: false, g, lastHit: 0 });
+    this.hints.push({ x: def.srcX - 460, y: def.srcY + 120, text: "Hit a mirror to turn it. Guide the sunbeam!", shown: false });
+  }
+
+  /** QA state per puzzle. */
+  mirrorPuzzleState() {
+    return this.mirrorPuzzles.map((p) => ({ steps: [...p.steps], lit: p.lit }));
+  }
+
+  /** Trace beam: dirs 0..7 clockwise from east. Mirror line angle =
+   * step*45deg; reflected dir = (2*step - dir) mod 8. Returns points
+   * and whether the final crystal was reached. */
+  private traceBeam(p: { def: MirrorPuzzleDef; steps: number[] }) {
+    const DIRS = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+    const pts = [{ x: p.def.srcX, y: p.def.srcY }];
+    let x = p.def.srcX, y = p.def.srcY, dir = 0;
+    for (let bounce = 0; bounce < 10; bounce++) {
+      const [dx, dy] = DIRS[dir];
+      let best: { t: number; kind: string; i: number } | null = null;
+      const consider = (tx: number, ty: number, kind: string, i: number) => {
+        const vx = tx - x, vy = ty - y;
+        const t = dx !== 0 ? vx / dx : vy / dy;
+        if (t < 30) return;
+        if (Math.abs(vx - dx * t) > 2 || Math.abs(vy - dy * t) > 2) return;
+        if (!best || t < best.t) best = { t, kind, i };
+      };
+      p.def.mirrors.forEach((m, i) => consider(m.x, m.y, "mirror", i));
+      consider(p.def.crystalX, p.def.crystalY, "crystal", -1);
+      if (!best) { pts.push({ x: x + dx * 900, y: y + dy * 900 }); return { pts, lit: false }; }
+      const b = best as { t: number; kind: string; i: number };
+      x += dx * b.t; y += dy * b.t;
+      pts.push({ x, y });
+      if (b.kind === "crystal") return { pts, lit: true };
+      dir = ((2 * p.steps[b.i] - dir) % 8 + 8) % 8;
+    }
+    return { pts, lit: false };
+  }
+
+  /** ACTION hit: turn that mirror one 45-degree step. */
+  mirrorAt(r: Phaser.Geom.Rectangle): boolean {
+    for (const p of this.mirrorPuzzles) {
+      for (let i = 0; i < p.def.mirrors.length; i++) {
+        const m = p.def.mirrors[i];
+        const mr = new Phaser.Geom.Rectangle(m.x - 50, m.y - 65, 100, 130);
+        if (!Phaser.Geom.Rectangle.Overlaps(r, mr)) continue;
+        const now = this.scene.time.now;
+        if (now - p.lastHit < 280) return true; // one step per swing
+        p.lastHit = now;
+        p.steps[i] = (p.steps[i] + 1) % 4;
+        Audio.sfx("target_hit");
+        this.scene.fx("fx_spark", "hit", m.x, m.y, 0.5, 0xffe27a);
+        this.checkMirrorLit(p);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private checkMirrorLit(p: { def: MirrorPuzzleDef; steps: number[]; lit: boolean }) {
+    if (p.lit) return;
+    if (!this.traceBeam(p).lit) return;
+    p.lit = true; // stays lit, no timer
+    Audio.sfx("bridge_rise");
+    this.scene.fx("fx_spark", "hit", p.def.crystalX, p.def.crystalY, 0.7, 0xffe27a);
+    this.scene.spawnSecretHeart(p.def.heartX, p.def.heartY);
+    this.scene.toast("The sun crystal wakes! A secret heart appeared");
+  }
+
+  private updateMirrorPuzzles(time: number) {
+    for (const p of this.mirrorPuzzles) {
+      const g = p.g; g.clear();
+      const { pts, lit } = this.traceBeam(p);
+      // Beam: wide soft glow + bright core, gentle pulse.
+      const pulse = 0.75 + Math.sin(time / 240) * 0.25;
+      g.lineStyle(13, 0xffd94d, 0.20 * pulse);
+      g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+      for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+      g.strokePath();
+      g.lineStyle(5, 0xfff3b0, 0.95 * pulse);
+      g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+      for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+      g.strokePath();
+      // Source crystal (sun) + final crystal.
+      const drawCrystal = (x: number, y: number, on: boolean) => {
+        g.fillStyle(on ? 0xffe27a : 0x8a93b8, on ? 0.35 : 0.18).fillCircle(x, y, 46);
+        g.fillStyle(on ? 0xffd94d : 0xaab4d8, 1);
+        g.fillTriangle(x, y - 42, x - 24, y + 8, x + 24, y + 8);
+        g.fillTriangle(x - 24, y + 8, x + 24, y + 8, x, y + 40);
+        g.fillStyle(0xffffff, 0.95).fillCircle(x - 7, y - 14, 6);
+        g.lineStyle(3, 0x6a4a1a, 0.9).lineBetween(x, y + 40, x, y + 78);
+      };
+      drawCrystal(p.def.srcX, p.def.srcY, true);
+      drawCrystal(p.def.crystalX, p.def.crystalY, lit || p.lit);
+      // Mirrors: gold frame line at step angle + stand + glass shine.
+      p.def.mirrors.forEach((m, i) => {
+        const a = (p.steps[i] * 45 * Math.PI) / 180;
+        const hx = Math.cos(a) * 52, hy = Math.sin(a) * 52;
+        g.lineStyle(6, 0x6a4a1a, 1).lineBetween(m.x, m.y + 30, m.x, m.y + 86);
+        g.fillStyle(0x8a6a2a, 1).fillEllipse(m.x, m.y + 88, 64, 16);
+        g.lineStyle(13, 0xd8a83a, 1).lineBetween(m.x - hx, m.y - hy, m.x + hx, m.y + hy);
+        g.lineStyle(7, 0xcdf3ff, 1).lineBetween(m.x - hx, m.y - hy, m.x + hx, m.y + hy);
+        g.lineStyle(3, 0xffffff, 0.95).lineBetween(m.x - hx * 0.55, m.y - hy * 0.55 - 4, m.x + hx * 0.2, m.y + hy * 0.2 - 4);
+        g.fillStyle(0xffd94d, 1).fillCircle(m.x, m.y, 9);
+      });
     }
   }
 
@@ -990,6 +1111,7 @@ export class Mechanics {
   hammerAt(r: Phaser.Geom.Rectangle) {
     if (this.crystalAt(r)) return true;
     if (this.vineAt(r)) return true;
+    if (this.mirrorAt(r)) return true;
     let hit = false;
     for (const w of this.walls) {
       if (w.broken || !w.def.breakable) continue;
@@ -1087,6 +1209,7 @@ export class Mechanics {
   swordAt(r: Phaser.Geom.Rectangle) {
     if (this.crystalAt(r)) return true;
     if (this.vineAt(r)) return true;
+    if (this.mirrorAt(r)) return true;
     for (const w of this.walls) {
       if (w.broken || !w.def.breakable) continue;
       const wr = new Phaser.Geom.Rectangle(w.def.x - BLOCK_W / 2, w.def.y - w.def.blocks * BLOCK_H, BLOCK_W, w.def.blocks * BLOCK_H);
@@ -1105,6 +1228,7 @@ export class Mechanics {
   /** Arrow vs star targets. Returns true if one was hit. */
   arrowAt(r: Phaser.Geom.Rectangle) {
     if (this.vineAt(r)) return true;
+    if (this.mirrorAt(r)) return true;
     for (const t of this.targets) {
       if (t.hit) continue;
       const tr = new Phaser.Geom.Rectangle(t.img.x - 38, t.img.y - 38, 76, 76);

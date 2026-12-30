@@ -73,6 +73,17 @@ export interface VineBridgeDef { seedX:number; seedY:number; x0:number; x1:numbe
  * `path` mark the safe route. Leaving = normal light, no timer. */
 export interface DarkZoneDef { x0:number; x1:number; path:{x:number;y:number}[]; }
 
+/** F26 light mirror (Angelo approved 2026-12-30): sunbeam leaves source
+ * crystal heading east, bounces mirror to mirror. ACTION hit turns a
+ * mirror one 45-degree step (step 0..3, line angle). Beam reaching the
+ * final crystal lights it for good (no timer) and reveals secret heart.
+ * Optional: never blocks portal/goal. */
+export interface MirrorPuzzleDef {
+  srcX:number; srcY:number;
+  mirrors:{ x:number; y:number; step:number }[];
+  crystalX:number; crystalY:number; heartX:number; heartY:number;
+}
+
 export interface MineDef {
   x: number;
   y: number;
@@ -107,6 +118,7 @@ export interface LevelDef {
   twinDoors: TwinDoorDef[];
   vineBridges: VineBridgeDef[];
   darkZones: DarkZoneDef[];
+  mirrorPuzzles: MirrorPuzzleDef[];
   signs: { x: number; y: number; text: string }[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
@@ -156,7 +168,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], signs: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], mirrorPuzzles: [], signs: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -165,6 +177,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 18 ? buildMirrorOfLight(info)
     : info.chapter === 17 ? buildFireflyHollow(info)
     : info.chapter === 16 ? buildBloomingVineBridge(info)
     : info.chapter === 15 ? buildTwinLightDoors(info)
@@ -1092,6 +1105,86 @@ function buildFireflyHollow(info: LevelInfo): LevelDef {
   L.gems.push({ x: 10200, y: GROUND_Y - 185 });
   L.portal = { x: 10600, y: GROUND_Y };
   L.width = 11000;
+  return L;
+}
+
+
+/** Chapter 18 PRUEBA — The Mirror of Light (Angelo 2026-12-30).
+ * Dry run, forest art (ch1), 0 new sprites, Angely untouched.
+ * F26: hit mirrors with ACTION, each hit turns one 45-degree step.
+ * 18-1 teaches with 2 mirrors (one hit each). 18-2: 3-mirror puzzle,
+ * gems lit around it. Secret heart optional, portal never blocked. */
+function buildMirrorOfLight(info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });
+  if (info.stage === 1) {
+    g(-200, 8600, GROUND_Y);
+    L.signs.push({ x: 500, y: 110, text: "THE MIRROR OF LIGHT" });
+    L.platforms.push({ x: 1200, y: GROUND_Y - 125, prop: "plat_log" }, { x: 1600, y: GROUND_Y - 240, prop: "plat_float" });
+    L.hearts.push({ x: 1600, y: GROUND_Y - 300 });
+    L.checkpoints.push({ x: 2300, y: GROUND_Y });
+    // Puzzle: beam east -> M1 up -> M2 east -> crystal. Both mirrors
+    // start one step off; one ACTION hit each solves it.
+    L.mirrorPuzzles.push({
+      srcX: 2600, srcY: GROUND_Y - 120,
+      mirrors: [
+        { x: 3400, y: GROUND_Y - 120, step: 2 },
+        { x: 3400, y: GROUND_Y - 360, step: 2 },
+      ],
+      crystalX: 4300, crystalY: GROUND_Y - 360,
+      heartX: 4300, heartY: GROUND_Y - 60,
+    });
+    L.platforms.push(
+      { x: 3400, y: GROUND_Y - 245, prop: "plat_float" },
+      { x: 3850, y: GROUND_Y - 245, prop: "plat_log" },
+      { x: 4300, y: GROUND_Y - 245, prop: "plat_float" },
+    );
+    L.spikes.push({ x: 4700, y: GROUND_Y });
+    L.checkpoints.push({ x: 5100, y: GROUND_Y });
+    L.platforms.push({ x: 5600, y: GROUND_Y - 135, prop: "plat_medium" });
+    L.spikes.push({ x: 5600, y: GROUND_Y });
+    L.springs.push({ x: 6100, y: GROUND_Y });
+    L.walls.push({ x: 6280, y: GROUND_Y, blocks: 3 });
+    L.portal = { x: 7200, y: GROUND_Y };
+    L.width = 7600;
+    return L;
+  }
+  // 18-2: 6 gems lit; 3-mirror puzzle (east -> down -> east -> up).
+  g(-200, 11200, GROUND_Y);
+  L.signs.push({ x: 500, y: 110, text: "THE SUN CRYSTAL" });
+  L.gems.push({ x: 1200, y: GROUND_Y - 60 });
+  L.platforms.push({ x: 1650, y: GROUND_Y - 125, prop: "plat_log" }, { x: 2000, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 2000, y: GROUND_Y - 300 });
+  L.checkpoints.push({ x: 2400, y: GROUND_Y });
+  L.mirrorPuzzles.push({
+    srcX: 2700, srcY: GROUND_Y - 120,
+    mirrors: [
+      { x: 3500, y: GROUND_Y - 120, step: 2 },
+      { x: 3500, y: GROUND_Y - 360, step: 2 },
+      { x: 4400, y: GROUND_Y - 360, step: 0 },
+    ],
+    crystalX: 4400, crystalY: GROUND_Y - 120,
+    heartX: 4850, heartY: GROUND_Y - 60,
+  });
+  L.platforms.push(
+    { x: 3500, y: GROUND_Y - 245, prop: "plat_float" },
+    { x: 3950, y: GROUND_Y - 245, prop: "plat_log" },
+    { x: 4400, y: GROUND_Y - 245, prop: "plat_float" },
+  );
+  L.gems.push({ x: 3950, y: GROUND_Y - 305 });
+  L.checkpoints.push({ x: 5200, y: GROUND_Y });
+  L.spikes.push({ x: 5600, y: GROUND_Y }, { x: 6200, y: GROUND_Y });
+  L.platforms.push({ x: 5600, y: GROUND_Y - 135, prop: "plat_medium" }, { x: 6200, y: GROUND_Y - 135, prop: "plat_medium" });
+  L.gems.push({ x: 6200, y: GROUND_Y - 195 });
+  L.springs.push({ x: 6700, y: GROUND_Y });
+  L.walls.push({ x: 6880, y: GROUND_Y, blocks: 3 });
+  L.checkpoints.push({ x: 7300, y: GROUND_Y });
+  L.platforms.push({ x: 7900, y: GROUND_Y - 125, prop: "plat_log" }, { x: 8250, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 8250, y: GROUND_Y - 300 });
+  L.hearts.push({ x: 7900, y: GROUND_Y - 185 });
+  L.gems.push({ x: 8750, y: GROUND_Y - 60 });
+  L.portal = { x: 9200, y: GROUND_Y };
+  L.width = 9600;
   return L;
 }
 

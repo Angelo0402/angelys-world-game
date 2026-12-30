@@ -78,6 +78,7 @@ export class AtmosphereManager {
       case 15: this.buildRuins(); break; // Twin doors: ruinas secas cap.2
       case 16: this.buildForest(); break; // Vine bridge: bosque seco cap.1
       case 17: this.buildRuins(); break; // Firefly hollow: ruinas secas cap.2
+      case 18: this.buildForest(); break; // Mirror of light: bosque seco cap.1
       default: break;
     }
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.onUpdate, this);

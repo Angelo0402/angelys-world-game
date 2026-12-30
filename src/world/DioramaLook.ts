@@ -21,6 +21,7 @@ const LOOK: Record<number, { sun: number; haze: number; bounce: number }> = {
   15: { sun: 0xffc4e8, haze: 0x3a2a68, bounce: 0xff9ad4 }, // Twin doors, ruinas secas cap.2
   16: { sun: 0xffe8a8, haze: 0x4a7a3a, bounce: 0x9ad45a }, // Vine bridge, bosque seco cap.1
   17: { sun: 0xffe9a8, haze: 0x1c1c48, bounce: 0xfff27a }, // Firefly hollow, noche cap.2
+  18: { sun: 0xfff3c8, haze: 0x6a8a4a, bounce: 0xffe27a }, // Mirror of light, sol cap.1
 };
 
 export class DioramaLook {
@@ -63,7 +64,7 @@ export class DioramaLook {
       .setDepth(86);
     this.vignette = scene.add.image(0, 0, "vignette").setDepth(97).setDisplaySize(GAME_W + 24, GAME_H + 24).setAlpha(0.9);
 
-    const groundKey = `ground_${chapter.id === 15 || chapter.id === 17 ? 2 : chapter.id === 16 ? 1 : chapter.id}`; // ch15/17 ground_2, ch16 ground_1
+    const groundKey = `ground_${chapter.id === 15 || chapter.id === 17 ? 2 : chapter.id === 16 || chapter.id === 18 ? 1 : chapter.id}`; // ch15/17 ground_2, ch16 ground_1
     // ch14 ground_14 es strip alto opaco: silueta near = mancha oscura, se salta.
     if (chapter.id !== 14 && scene.textures.exists(groundKey)) {
       for (let i = 0; i < 4; i++) {

@@ -387,8 +387,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.arrows, this.mech.wallGroup, (a) => this.breakArrow(a as Phaser.Physics.Arcade.Sprite));
     this.physics.add.overlap(this.arrows, this.mech.crateGroup, (a) => this.breakArrow(a as Phaser.Physics.Arcade.Sprite));
     // F15: projectiles/arrows can also trigger the crystal switch.
-    this.physics.add.overlap(this.projectiles, this.mech.crystalGroup, (pr) => { const s = pr as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds()) || this.mech.vineAt(s.getBounds())) this.impactProjectile(s); });
-    this.physics.add.overlap(this.arrows, this.mech.crystalGroup, (a) => { const s = a as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds()) || this.mech.vineAt(s.getBounds())) this.breakArrow(s); });
+    this.physics.add.overlap(this.projectiles, this.mech.crystalGroup, (pr) => { const s = pr as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds()) || this.mech.vineAt(s.getBounds()) || this.mech.mirrorAt(s.getBounds())) this.impactProjectile(s); });
+    this.physics.add.overlap(this.arrows, this.mech.crystalGroup, (a) => { const s = a as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds()) || this.mech.vineAt(s.getBounds()) || this.mech.mirrorAt(s.getBounds())) this.breakArrow(s); });
     this.physics.add.overlap(this.player.rect, this.hazards, (_p, h) => {
       if (!this.cutscene) this.player.hurt((h as Phaser.GameObjects.Rectangle).x);
     });
@@ -659,12 +659,12 @@ export class GameScene extends Phaser.Scene {
     const c = this.chapter.id;
     // v95 ch11: ground_11 exists now (grass strip from the clean Graveyard
     // photo) — stop falling back to ch10's grey blocks for ch11.
-    const art = c === 12 || c === 13 || c === 16 ? 1 : c === 15 || c === 17 ? 2 : c; // ch15/17 ground_2; ch16 ground_1
+    const art = c === 12 || c === 13 || c === 16 || c === 18 ? 1 : c === 15 || c === 17 ? 2 : c; // ch15/17 ground_2; ch16/18 ground_1
     const key = `ground_${art}`;
     const meta = PROPS[key as keyof typeof PROPS];
     const fill = ({
       1: 0x3b2414, 2: 0x2a2d3c, 3: 0x1d1418, 4: 0x2c3a52, 5: 0x1c1230, 6: 0xd8dcef, 7: 0x1d4a5a,
-      8: 0x3a2a14, 9: 0x6a1878, 10: 0x0d0724, 11: 0x110e3b, 12: 0x1d1418, 13: 0x0d3048, 14: 0x8a5a2a, 15: 0x2a2d3c, 16: 0x3b2414, 17: 0x2a2d3c,
+      8: 0x3a2a14, 9: 0x6a1878, 10: 0x0d0724, 11: 0x110e3b, 12: 0x1d1418, 13: 0x0d3048, 14: 0x8a5a2a, 15: 0x2a2d3c, 16: 0x3b2414, 17: 0x2a2d3c, 18: 0x3b2414,
     } as Record<number, number>)[c] ?? 0x1b0f2e;
     const ground = this.level.ground;
     for (const seg of ground) {
@@ -673,7 +673,7 @@ export class GameScene extends Phaser.Scene {
       const len = seg.x1 - seg.x0;
       const body = this.add.rectangle(seg.x0 + len / 2, seg.y + 400, len, 800).setVisible(false);
       this.groundGroup.add(body);
-      this.add.rectangle(seg.x0 + len / 2, top + meta.height * 0.5, len - 6, c === 12 || c === 16 ? 120 : GAME_H + 200, fill) // ch16: short fill so lower safe floors show.setOrigin(0.5, 0).setDepth(9); // F13: short fill so cave shows
+      this.add.rectangle(seg.x0 + len / 2, top + meta.height * 0.5, len - 6, c === 12 || c === 16 || c === 18 ? 120 : GAME_H + 200, fill) // ch16: short fill so lower safe floors show.setOrigin(0.5, 0).setDepth(9); // F13: short fill so cave shows
       // v60 (Angelo, 2026-11-05 playtest): ch4's terrace faces were flat
       // untextured navy slabs. Tile the ground's own ice texture down the
       // face; the flat fill stays behind it as the solid backing. The face
@@ -765,7 +765,7 @@ export class GameScene extends Phaser.Scene {
   private buildPlatforms() {
     const c = this.chapter.id;
     // PRUEBA ch11: no plat_*_11 textures exist — use ch10's (Angelo delivers art).
-    const art = c === 11 ? 10 : c === 12 || c === 13 || c === 16 ? 1 : c === 15 || c === 17 ? 2 : c; // ch15/17 plat_*_2; ch16 plat_*_1
+    const art = c === 11 ? 10 : c === 12 || c === 13 || c === 16 || c === 18 ? 1 : c === 15 || c === 17 ? 2 : c; // ch15/17 plat_*_2; ch16/18 plat_*_1
     for (const p of this.level.platforms) {
       const key = `${PLATFORM_ART[p.prop]}_${art}`;
       const meta = PROPS[key as keyof typeof PROPS];
@@ -790,7 +790,7 @@ export class GameScene extends Phaser.Scene {
   private buildProps() {
     const L = this.level;
     // PRUEBA ch11: no spikes_11 texture exists — use ch10's (Angelo delivers art).
-    const spikesKey = `spikes_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id === 14 ? 7 : this.chapter.id === 15 || this.chapter.id === 17 ? 2 : this.chapter.id === 16 ? 1 : this.chapter.id}`;
+    const spikesKey = `spikes_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id === 14 ? 7 : this.chapter.id === 15 || this.chapter.id === 17 ? 2 : this.chapter.id === 16 || this.chapter.id === 18 ? 1 : this.chapter.id}`;
     const spikes = PROPS[spikesKey as keyof typeof PROPS];
     for (const s of L.spikes) {
       const w = spikes.width * 0.8;
@@ -979,6 +979,9 @@ export class GameScene extends Phaser.Scene {
     }
     return p;
   }
+
+  /** F26: secret heart revealed by the lit sun crystal. */
+  spawnSecretHeart(x: number, y: number) { return this.addHeart(x, y); }
 
   addHazard(zone: Phaser.GameObjects.Rectangle) {
     this.hazards.add(zone);
@@ -2119,7 +2122,7 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.enemies) e.remove();
     this.projectiles.clear(true, true);
     this.portal.swallow(p.sprite, () => {
-      if (this.info.index < LAST_LEVEL && this.info.chapter !== 17) { // ch17 fin: no caer en pruebas 13-1 (16->17 sigue)
+      if (this.info.index < LAST_LEVEL && this.info.chapter !== 18) { // ch18 fin: no caer en pruebas 13-1 (16->17 sigue)
         const next = this.info.index + 1;
         unlockLevel(next);
         if (this.info.boss) updateSave({ cleared: true });
