@@ -987,8 +987,8 @@ export class Mechanics {
    * aside. All babies home -> flower door opens. No punishment. */
   private parades: {
     def: ParadeDef;
-    babies: { kind: string; x: number; y: number; state: "wait" | "follow" | "home"; g: Phaser.GameObjects.Graphics; phase: number }[];
-    hedges: { x: number; moved: boolean; body: Phaser.GameObjects.Rectangle; g: Phaser.GameObjects.Graphics }[];
+    babies: { kind: string; x: number; y: number; state: "wait" | "follow" | "home"; spr: Phaser.GameObjects.Sprite; phase: number }[];
+    hedges: { x: number; moved: boolean; body: Phaser.GameObjects.Rectangle; g: Phaser.GameObjects.Graphics; spr: Phaser.GameObjects.Sprite }[];
     doorBody: Phaser.GameObjects.Rectangle; doorG: Phaser.GameObjects.Graphics; doorOpen: boolean; toasted: boolean;
   }[] = [];
   private addParade(def: ParadeDef) {
@@ -1010,57 +1010,32 @@ export class Mechanics {
     }
     const babies = def.babies.map((b, i) => ({
       kind: b.kind, x: b.x, y: GROUND_Y, state: "wait" as const,
-      g: scene.add.graphics().setDepth(56), phase: i * 1.7,
+      spr: scene.add.sprite(b.x, GROUND_Y, `parade_${b.kind}`, 0).setOrigin(0.5, 1).setDepth(56).setScale(0.62),
+      phase: i * 1.7,
     }));
     const hedges = def.hedgehogs.map((h) => {
       const body = scene.add.rectangle(h.x, GROUND_Y - 70, 110, 140).setVisible(false);
       this.wallGroup.add(body);
-      return { x: h.x, moved: false, body, g: scene.add.graphics().setDepth(55) };
+      return { x: h.x, moved: false, body, g: scene.add.graphics().setDepth(55), spr: scene.add.sprite(h.x, GROUND_Y, "parade_hedge", 0).setOrigin(0.5, 1).setDepth(55).setScale(0.85) };
     });
     const doorBody = scene.add.rectangle(def.doorX, GROUND_Y - 150, 70, 300).setVisible(false);
     this.wallGroup.add(doorBody);
     this.parades.push({ def, babies, hedges, doorBody, doorG: scene.add.graphics().setDepth(54), doorOpen: false, toasted: false });
     this.hints.push({ x: def.babies[0].x - 520, y: GROUND_Y, text: "Walk by a baby - it follows you in the parade!", shown: false });
   }
-  private drawBaby(g: Phaser.GameObjects.Graphics, kind: string, x: number, y: number, t: number, moving: boolean) {
-    const bob = moving ? Math.abs(Math.sin(t / 130)) * 7 : Math.sin(t / 500) * 2;
-    const by = y - bob;
-    g.clear();
-    g.fillStyle(0x000000, 0.18).fillEllipse(x, y + 4, 62, 14);
-    if (kind === "duck") {
-      g.fillStyle(0xffd94d, 1).fillEllipse(x, by - 26, 66, 48).fillCircle(x + 26, by - 52, 24);
-      g.fillStyle(0xff8c42, 1).fillTriangle(x + 44, by - 56, x + 44, by - 44, x + 66, by - 50);
-      g.fillStyle(0xf2b83b, 1).fillEllipse(x - 4, by - 28, 38, 24);
-    } else if (kind === "bunny") {
-      g.fillStyle(0xf4f0fa, 1).fillEllipse(x, by - 24, 58, 46).fillCircle(x + 22, by - 50, 22);
-      g.fillEllipse(x + 12, by - 92, 15, 52).fillEllipse(x + 30, by - 92, 15, 52);
-      g.fillStyle(0xffb8d8, 1).fillEllipse(x + 12, by - 92, 7, 36).fillEllipse(x + 30, by - 92, 7, 36);
-      g.fillStyle(0xff8fb8, 1).fillCircle(x + 42, by - 48, 5);
-    } else {
-      g.fillStyle(0xffb26b, 1).fillEllipse(x, by - 24, 60, 44).fillCircle(x + 24, by - 50, 23);
-      g.fillTriangle(x + 8, by - 66, x + 16, by - 88, x + 24, by - 64);
-      g.fillTriangle(x + 28, by - 64, x + 38, by - 86, x + 42, by - 60);
-      g.lineStyle(9, 0xffb26b, 1).beginPath().moveTo(x - 28, by - 30).lineTo(x - 48, by - 58 + Math.sin(t / 300) * 8).strokePath();
-      g.fillStyle(0xe07f3a, 1).fillRect(x - 18, by - 44, 8, 20).fillRect(x + 2, by - 46, 8, 22);
-    }
-    g.fillStyle(0x2a1640, 1).fillCircle(x + 32, by - 56, 4);
-    g.fillStyle(0xff9eb8, 0.8).fillCircle(x + 24, by - 44, 6);
+  private drawBaby(b: { kind: string; x: number; y: number; spr: Phaser.GameObjects.Sprite; phase: number }, t: number, moving: boolean, dir: number) {
+    const frame = moving ? Math.floor((t + b.phase * 300) / 110) % 6 : 0;
+    const bob = moving ? 0 : Math.sin(t / 500 + b.phase) * 2;
+    b.spr.setPosition(b.x, b.y - bob).setFrame(frame).setFlipX(dir < 0);
   }
-  private drawHedge(g: Phaser.GameObjects.Graphics, x: number, t: number, moved: boolean) {
-    g.clear();
-    const y = GROUND_Y;
-    g.fillStyle(0x000000, 0.2).fillEllipse(x, y + 4, 120, 16);
-    for (let i = 0; i < 14; i++) {
-      const a = Math.PI * (0.08 + i * 0.065);
-      g.fillStyle(i % 2 ? 0x6b4a8a : 0x8a64b0, 1)
-        .fillTriangle(x + Math.cos(a) * 34, y - 38 - Math.sin(a) * 34, x + Math.cos(a + 0.16) * 34, y - 38 - Math.sin(a + 0.16) * 34, x + Math.cos(a + 0.08) * 74, y - 38 - Math.sin(a + 0.08) * 74);
-    }
-    g.fillStyle(0x9a7ab8, 1).fillEllipse(x, y - 40, 112, 78);
-    g.fillStyle(0xf2ddc8, 1).fillEllipse(x + 42, y - 38, 48, 42);
-    g.fillStyle(0x2a1640, 1).fillCircle(x + 64, y - 42, 6);
-    if (!moved) { // sleepy Zzz
+  private drawHedge(h: { x: number; g: Phaser.GameObjects.Graphics; spr: Phaser.GameObjects.Sprite }, t: number, moved: boolean) {
+    h.g.clear();
+    h.g.fillStyle(0x000000, 0.2).fillEllipse(h.x, GROUND_Y + 4, 110, 15);
+    const frame = moved ? Math.floor(t / 120) % 6 : 0;
+    h.spr.setPosition(h.x, GROUND_Y).setFrame(frame);
+    if (!moved) {
       const bob = Math.sin(t / 600) * 5;
-      g.fillStyle(0xffffff, 0.9).fillCircle(x + 30, y - 105 + bob, 7).fillCircle(x + 48, y - 128 + bob, 10).fillCircle(x + 72, y - 156 + bob, 13);
+      h.g.fillStyle(0xffffff, 0.9).fillCircle(h.x + 34, GROUND_Y - 112 + bob, 7).fillCircle(h.x + 52, GROUND_Y - 134 + bob, 10).fillCircle(h.x + 76, GROUND_Y - 160 + bob, 13);
     }
   }
   paradeState() {
@@ -1101,7 +1076,7 @@ export class Mechanics {
           h.body.setPosition(h.x + 340, GROUND_Y - 70); hb?.reset(h.x + 340, GROUND_Y - 70);
           for (const b of followers) this.scene.fx("fx_spark", "hit", b.x, GROUND_Y - 80, 0.3, 0xffe696);
         }
-        this.drawHedge(h.g, h.x, time, h.moved);
+        this.drawHedge(h, time, h.moved);
       }
       // bring followers home
       if (followers.length && Math.abs(player.x - p.def.homeX) < 260) {
@@ -1116,7 +1091,7 @@ export class Mechanics {
           p.doorBody.setPosition(p.def.doorX, GROUND_Y + 600); db?.reset(p.def.doorX, GROUND_Y + 600);
         }
       }
-      for (const b of p.babies) this.drawBaby(b.g, b.kind, b.x, b.y, time + b.phase * 300, b.state === "follow");
+      for (const b of p.babies) this.drawBaby(b, time, b.state === "follow", player.facing || 1);
       // flower door
       const dg = p.doorG; dg.clear();
       const dx = p.def.doorX, open = p.doorOpen;

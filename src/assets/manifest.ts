@@ -33,6 +33,14 @@ const CH20_FILES: Record<string, string> = {
   plat_s_20: "assets/runtime/props/plat_s_20.webp",
   spikes_20: "assets/runtime/props/spikes_20.webp",
 };
+// Chapter 20 parade animals: ChatGPT strips (Angelo 2026-12-30), animals
+// extracted 6 frames each, Angely removed. Loaded as spritesheets.
+const PARADE_SHEETS: Record<string, { file: string; frameWidth: number; frameHeight: number }> = {
+  parade_duck: { file: "assets/runtime/parade_duck.webp", frameWidth: 102, frameHeight: 125 },
+  parade_bunny: { file: "assets/runtime/parade_bunny.webp", frameWidth: 139, frameHeight: 145 },
+  parade_kitty: { file: "assets/runtime/parade_kitty.webp", frameWidth: 142, frameHeight: 137 },
+  parade_hedge: { file: "assets/runtime/parade_hedge.webp", frameWidth: 139, frameHeight: 118 },
+};
 const BG11_FILES: Record<string, string> = {
   bg11_sky: "assets/runtime/backdrops/bg11_sky.jpg",
   bg11_mid: "assets/runtime/backdrops/bg11_mid.webp",
@@ -116,6 +124,7 @@ export function queueAssets(load: Phaser.Loader.LoaderPlugin) {
   for (const [key, url] of Object.entries(BACKDROPS)) load.image(key, url);
   for (const [key, file] of Object.entries(BG11_FILES)) load.image(key, file);
   for (const [key, file] of Object.entries(CH20_FILES)) load.image(key, file);
+  for (const [key, meta] of Object.entries(PARADE_SHEETS)) load.spritesheet(key, meta.file, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
   for (const [key, file] of Object.entries(CH11_FILES)) load.image(key, file);
   for (const [key, file] of Object.entries(HUD_PORTRAIT_FILES)) load.image(key, file);
   for (const [key, meta] of Object.entries(SPRITES)) {
