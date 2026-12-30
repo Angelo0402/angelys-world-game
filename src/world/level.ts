@@ -92,6 +92,14 @@ export interface MinecartDef {
   gaps: { x0: number; x1: number }[];
 }
 
+/** F28 baby parade (Angelo 2026-12-30, chapter 20 TODO nuevo): babies
+ * follow in a line, hedgehogs block, flower door opens when all home. */
+export interface ParadeDef {
+  babies: { x: number; kind: "duck" | "bunny" | "kitty" }[];
+  hedgehogs: { x: number }[];
+  homeX: number;
+  doorX: number;
+}
 export interface MineDef {
   x: number;
   y: number;
@@ -128,6 +136,7 @@ export interface LevelDef {
   darkZones: DarkZoneDef[];
   mirrorPuzzles: MirrorPuzzleDef[];
   minecarts: MinecartDef[];
+  parades: ParadeDef[];
   signs: { x: number; y: number; text: string }[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
@@ -177,7 +186,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], mirrorPuzzles: [], minecarts: [], signs: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], mirrorPuzzles: [], minecarts: [], parades: [], signs: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -186,6 +195,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 20 ? buildBabyParade(info)
     : info.chapter === 19 ? buildCrystalMinecart(info)
     : info.chapter === 18 ? buildMirrorOfLight(info)
     : info.chapter === 17 ? buildFireflyHollow(info)
@@ -1198,6 +1208,53 @@ function buildMirrorOfLight(info: LevelInfo): LevelDef {
   return L;
 }
 
+
+/** Chapter 20 PRUEBA — The Baby Parade (Angelo 2026-12-30).
+ * TODO nuevo: festival meadow art, babies + hedgehog new, no reuse.
+ * Walk by a baby -> follows in line; bring all home -> they sing,
+ * hedgehog rolls aside, flower door opens. No punishment. */
+function buildBabyParade(info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });
+  if (info.stage === 1) {
+    g(-200, 8200, GROUND_Y);
+    L.signs.push({ x: 500, y: 110, text: "THE BABY PARADE" });
+    L.platforms.push({ x: 1500, y: GROUND_Y - 125, prop: "plat_log" }, { x: 1900, y: GROUND_Y - 240, prop: "plat_float" });
+    L.hearts.push({ x: 1900, y: GROUND_Y - 300 });
+    L.checkpoints.push({ x: 2400, y: GROUND_Y });
+    L.parades.push({
+      babies: [{ x: 2900, kind: "duck" }, { x: 3700, kind: "bunny" }, { x: 4500, kind: "kitty" }],
+      hedgehogs: [{ x: 5400 }],
+      homeX: 6200, doorX: 7000,
+    });
+    L.checkpoints.push({ x: 6400, y: GROUND_Y });
+    L.portal = { x: 7700, y: GROUND_Y };
+    L.width = 8200;
+    return L;
+  }
+  g(-200, 11800, GROUND_Y);
+  L.signs.push({ x: 500, y: 110, text: "FESTIVAL PARADE" });
+  L.gems.push({ x: 1200, y: GROUND_Y - 60 });
+  L.platforms.push({ x: 1650, y: GROUND_Y - 125, prop: "plat_log" }, { x: 2050, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 2050, y: GROUND_Y - 300 });
+  L.checkpoints.push({ x: 2600, y: GROUND_Y });
+  L.parades.push({
+    babies: [
+      { x: 3100, kind: "duck" }, { x: 3900, kind: "bunny" }, { x: 4700, kind: "kitty" },
+      { x: 5600, kind: "duck" }, { x: 6500, kind: "bunny" },
+    ],
+    hedgehogs: [{ x: 5200 }, { x: 7300 }],
+    homeX: 8400, doorX: 9400,
+  });
+  L.gems.push({ x: 7600, y: GROUND_Y - 60 });
+  L.checkpoints.push({ x: 8700, y: GROUND_Y });
+  L.platforms.push({ x: 9900, y: GROUND_Y - 125, prop: "plat_log" }, { x: 10300, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 10300, y: GROUND_Y - 300 }, { x: 10800, y: GROUND_Y - 60 });
+  L.hearts.push({ x: 9900, y: GROUND_Y - 185 });
+  L.portal = { x: 11200, y: GROUND_Y };
+  L.width = 11800;
+  return L;
+}
 
 /** Chapter 19 PRUEBA — The Crystal Minecart (Angelo 2026-12-30).
  * "Hay q hacer un chapter completamente asi": both stages are cart rides.

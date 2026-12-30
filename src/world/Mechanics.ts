@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef, type MirrorPuzzleDef, type MinecartDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef, type MirrorPuzzleDef, type MinecartDef, type ParadeDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -202,6 +202,7 @@ export class Mechanics {
     }
     for (const p of level.mirrorPuzzles) this.addMirrorPuzzle(p);
     for (const c of level.minecarts) this.addMinecart(c);
+    for (const p of level.parades) this.addParade(p);
     for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
@@ -760,6 +761,7 @@ export class Mechanics {
     this.updateDarkZones(player, time);
     this.updateMirrorPuzzles(time);
     this.updateMinecarts(player, time);
+    this.updateParades(player, time);
     for (const h of this.hints) {
       if (h.shown || (h.when && !h.when())) continue;
       if (player.x > h.x && player.x < h.x + 420 && (h.y === undefined || Math.abs(player.body.bottom - h.y) < 300)) {
@@ -978,6 +980,157 @@ export class Mechanics {
     return pts[pts.length - 1].y;
   }
   /** QA state. */
+
+  // ---------------------------------------------------------------- F28 parade
+  /** Chapter 20 TODO nuevo: code-drawn babies/hedgehog/houses/flower door.
+   * Walk by baby -> follows in line. Parade near hedgehog -> sing, rolls
+   * aside. All babies home -> flower door opens. No punishment. */
+  private parades: {
+    def: ParadeDef;
+    babies: { kind: string; x: number; y: number; state: "wait" | "follow" | "home"; g: Phaser.GameObjects.Graphics; phase: number }[];
+    hedges: { x: number; moved: boolean; body: Phaser.GameObjects.Rectangle; g: Phaser.GameObjects.Graphics }[];
+    doorBody: Phaser.GameObjects.Rectangle; doorG: Phaser.GameObjects.Graphics; doorOpen: boolean; toasted: boolean;
+  }[] = [];
+  private addParade(def: ParadeDef) {
+    const scene = this.scene;
+    // festival dressing: bunting + houses at home (new art, code-drawn)
+    const dress = scene.add.graphics().setDepth(13);
+    const cols = [0xff6e96, 0xffc850, 0x6ed2aa, 0x8ca0ff, 0xff966e];
+    for (let x = def.babies[0].x - 700; x < def.doorX + 500; x += 90) {
+      const y = 120 + 34 * Math.sin(x / 260);
+      dress.lineStyle(3, 0xffffff, 0.85).lineBetween(x, y, x + 90, 120 + 34 * Math.sin((x + 90) / 260));
+      dress.fillStyle(cols[Math.abs(Math.floor(x / 90)) % 5], 1).fillTriangle(x + 18, y + 3, x + 58, y + 6, x + 38, y + 50);
+    }
+    for (let i = 0; i < 3; i++) {
+      const hx = def.homeX - 260 + i * 260;
+      dress.fillStyle(0xfff8e6, 1).fillRect(hx - 95, GROUND_Y - 190, 190, 190);
+      dress.fillStyle(cols[i % 5], 1).fillTriangle(hx - 115, GROUND_Y - 190, hx + 115, GROUND_Y - 190, hx, GROUND_Y - 300);
+      dress.fillStyle(0x96644a, 1).fillRect(hx - 26, GROUND_Y - 105, 52, 105);
+      dress.fillStyle(0xffe696, 1).fillCircle(hx - 58, GROUND_Y - 140, 17).fillCircle(hx + 58, GROUND_Y - 140, 17);
+    }
+    const babies = def.babies.map((b, i) => ({
+      kind: b.kind, x: b.x, y: GROUND_Y, state: "wait" as const,
+      g: scene.add.graphics().setDepth(56), phase: i * 1.7,
+    }));
+    const hedges = def.hedgehogs.map((h) => {
+      const body = scene.add.rectangle(h.x, GROUND_Y - 70, 110, 140).setVisible(false);
+      this.wallGroup.add(body);
+      return { x: h.x, moved: false, body, g: scene.add.graphics().setDepth(55) };
+    });
+    const doorBody = scene.add.rectangle(def.doorX, GROUND_Y - 150, 70, 300).setVisible(false);
+    this.wallGroup.add(doorBody);
+    this.parades.push({ def, babies, hedges, doorBody, doorG: scene.add.graphics().setDepth(54), doorOpen: false, toasted: false });
+    this.hints.push({ x: def.babies[0].x - 520, y: GROUND_Y, text: "Walk by a baby - it follows you in the parade!", shown: false });
+  }
+  private drawBaby(g: Phaser.GameObjects.Graphics, kind: string, x: number, y: number, t: number, moving: boolean) {
+    const bob = moving ? Math.abs(Math.sin(t / 130)) * 7 : Math.sin(t / 500) * 2;
+    const by = y - bob;
+    g.clear();
+    g.fillStyle(0x000000, 0.18).fillEllipse(x, y + 4, 62, 14);
+    if (kind === "duck") {
+      g.fillStyle(0xffd94d, 1).fillEllipse(x, by - 26, 66, 48).fillCircle(x + 26, by - 52, 24);
+      g.fillStyle(0xff8c42, 1).fillTriangle(x + 44, by - 56, x + 44, by - 44, x + 66, by - 50);
+      g.fillStyle(0xf2b83b, 1).fillEllipse(x - 4, by - 28, 38, 24);
+    } else if (kind === "bunny") {
+      g.fillStyle(0xf4f0fa, 1).fillEllipse(x, by - 24, 58, 46).fillCircle(x + 22, by - 50, 22);
+      g.fillEllipse(x + 12, by - 92, 15, 52).fillEllipse(x + 30, by - 92, 15, 52);
+      g.fillStyle(0xffb8d8, 1).fillEllipse(x + 12, by - 92, 7, 36).fillEllipse(x + 30, by - 92, 7, 36);
+      g.fillStyle(0xff8fb8, 1).fillCircle(x + 42, by - 48, 5);
+    } else {
+      g.fillStyle(0xffb26b, 1).fillEllipse(x, by - 24, 60, 44).fillCircle(x + 24, by - 50, 23);
+      g.fillTriangle(x + 8, by - 66, x + 16, by - 88, x + 24, by - 64);
+      g.fillTriangle(x + 28, by - 64, x + 38, by - 86, x + 42, by - 60);
+      g.lineStyle(9, 0xffb26b, 1).beginPath().moveTo(x - 28, by - 30).lineTo(x - 48, by - 58 + Math.sin(t / 300) * 8).strokePath();
+      g.fillStyle(0xe07f3a, 1).fillRect(x - 18, by - 44, 8, 20).fillRect(x + 2, by - 46, 8, 22);
+    }
+    g.fillStyle(0x2a1640, 1).fillCircle(x + 32, by - 56, 4);
+    g.fillStyle(0xff9eb8, 0.8).fillCircle(x + 24, by - 44, 6);
+  }
+  private drawHedge(g: Phaser.GameObjects.Graphics, x: number, t: number, moved: boolean) {
+    g.clear();
+    const y = GROUND_Y;
+    g.fillStyle(0x000000, 0.2).fillEllipse(x, y + 4, 120, 16);
+    for (let i = 0; i < 14; i++) {
+      const a = Math.PI * (0.08 + i * 0.065);
+      g.fillStyle(i % 2 ? 0x6b4a8a : 0x8a64b0, 1)
+        .fillTriangle(x + Math.cos(a) * 34, y - 38 - Math.sin(a) * 34, x + Math.cos(a + 0.16) * 34, y - 38 - Math.sin(a + 0.16) * 34, x + Math.cos(a + 0.08) * 74, y - 38 - Math.sin(a + 0.08) * 74);
+    }
+    g.fillStyle(0x9a7ab8, 1).fillEllipse(x, y - 40, 112, 78);
+    g.fillStyle(0xf2ddc8, 1).fillEllipse(x + 42, y - 38, 48, 42);
+    g.fillStyle(0x2a1640, 1).fillCircle(x + 64, y - 42, 6);
+    if (!moved) { // sleepy Zzz
+      const bob = Math.sin(t / 600) * 5;
+      g.fillStyle(0xffffff, 0.9).fillCircle(x + 30, y - 105 + bob, 7).fillCircle(x + 48, y - 128 + bob, 10).fillCircle(x + 72, y - 156 + bob, 13);
+    }
+  }
+  paradeState() {
+    return this.parades.map((p) => ({
+      babies: p.babies.map((b) => b.state),
+      hedgesMoved: p.hedges.filter((h) => h.moved).length,
+      doorOpen: p.doorOpen,
+    }));
+  }
+  private updateParades(player: Player, time: number) {
+    for (const p of this.parades) {
+      const followers = p.babies.filter((b) => b.state === "follow");
+      for (const b of p.babies) {
+        if (b.state === "wait" && Math.abs(player.x - b.x) < 95 && Math.abs(player.body.bottom - GROUND_Y) < 170) {
+          b.state = "follow"; Audio.sfx("spring");
+          this.scene.fx("fx_spark", "hit", b.x, GROUND_Y - 60, 0.35, 0xffb8d8);
+          this.scene.toast("A baby joined the parade!");
+        }
+      }
+      // line follows Angely with spacing; far baby reappears by the line
+      let leadX = player.x, leadY = Math.min(player.body.bottom, GROUND_Y);
+      for (const b of followers) {
+        const tx = leadX - Math.sign(player.facing || 1) * 78;
+        const dx = tx - b.x;
+        if (Math.abs(dx) > 900) b.x = tx;
+        else b.x += Phaser.Math.Clamp(dx, -7.5, 7.5);
+        b.y = GROUND_Y;
+        leadX = b.x; leadY = b.y;
+        void leadY;
+      }
+      // sing hedgehogs aside when parade is near
+      for (const h of p.hedges) {
+        if (!h.moved && followers.length > 0 && Math.abs(player.x - h.x) < 300) {
+          h.moved = true; Audio.sfx("bridge_rise");
+          this.scene.toast("The parade sings! The hedgehog rolls aside");
+          this.scene.tweens.add({ targets: h, x: h.x + 340, duration: 900, ease: "Quad.easeOut" });
+          const hb = h.body.body as Phaser.Physics.Arcade.StaticBody | undefined;
+          h.body.setPosition(h.x + 340, GROUND_Y - 70); hb?.reset(h.x + 340, GROUND_Y - 70);
+          for (const b of followers) this.scene.fx("fx_spark", "hit", b.x, GROUND_Y - 80, 0.3, 0xffe696);
+        }
+        this.drawHedge(h.g, h.x, time, h.moved);
+      }
+      // bring followers home
+      if (followers.length && Math.abs(player.x - p.def.homeX) < 260) {
+        for (const b of followers) { b.state = "home"; }
+        Audio.sfx("target_hit");
+        const home = p.babies.filter((b) => b.state === "home").length;
+        this.scene.toast(`Babies home: ${home}/${p.babies.length}`);
+        if (home === p.babies.length && !p.doorOpen) {
+          p.doorOpen = true; Audio.sfx("portal_enter");
+          this.scene.toast("All home! The flower door opens!");
+          const db = p.doorBody.body as Phaser.Physics.Arcade.StaticBody | undefined;
+          p.doorBody.setPosition(p.def.doorX, GROUND_Y + 600); db?.reset(p.def.doorX, GROUND_Y + 600);
+        }
+      }
+      for (const b of p.babies) this.drawBaby(b.g, b.kind, b.x, b.y, time + b.phase * 300, b.state === "follow");
+      // flower door
+      const dg = p.doorG; dg.clear();
+      const dx = p.def.doorX, open = p.doorOpen;
+      dg.lineStyle(13, 0x4a9a58, 1).beginPath().moveTo(dx - 55, GROUND_Y).lineTo(dx - 55, GROUND_Y - 240)
+        .lineTo(dx + 55, GROUND_Y - 240).lineTo(dx + 55, GROUND_Y).strokePath();
+      const cols = [0xff6e96, 0xffc850, 0xb88cff, 0xff966e, 0xffffff];
+      for (let i = 0; i < 16; i++) {
+        const fx = dx - 55 + (i % 8) * 16, fy = GROUND_Y - 240 + Math.floor(i / 8) * 26 - 8;
+        dg.fillStyle(cols[i % 5], 1).fillCircle(fx, fy, open ? 13 : 10);
+        dg.fillStyle(0xffe696, 1).fillCircle(fx, fy, 4);
+      }
+      if (!open) dg.fillStyle(0x3f8a4c, 0.55).fillRect(dx - 48, GROUND_Y - 232, 96, 232);
+    }
+  }
   minecartState() {
     const p = this.scene.player;
     return this.minecarts.map((c) => ({ startX: c.def.points[0].x, gaps: c.def.gaps.length, riding: !!p?.carting, cartX: p?.cartPoint ? Math.round(p.cartPoint.x) : null, speed: Math.round(p?.cartSpeed ?? 0) }));

@@ -4212,6 +4212,11 @@ export const PROPS = {
     "height": 162,
     "surface": 0
   },
+  "ground_20": { "file": "assets/runtime/props/ground_20.webp", "width": 1073, "height": 62, "surface": 0.02 },
+  "plat_l_20": { "file": "assets/runtime/props/plat_l_20.webp", "width": 330, "height": 82, "surface": 0.18 },
+  "plat_m_20": { "file": "assets/runtime/props/plat_m_20.webp", "width": 240, "height": 82, "surface": 0.18 },
+  "plat_s_20": { "file": "assets/runtime/props/plat_s_20.webp", "width": 165, "height": 82, "surface": 0.18 },
+  "spikes_20": { "file": "assets/runtime/props/spikes_20.webp", "width": 100, "height": 45, "surface": 0.7 },
 } as const;
 
 export const BACKDROPS = {
