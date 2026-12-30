@@ -367,7 +367,7 @@ export class GameScene extends Phaser.Scene {
     // While she is on a ladder, skip platform collision entirely (the
     // ladder owns her Y; she passes through the top platform both ways).
     // Off the ladder the collider behaves exactly as before.
-    this.physics.add.collider(this.player.rect, this.platformGroup, undefined, () => !this.player.climbing && !this.player.ziplining && !this.player.bubbling);
+    this.physics.add.collider(this.player.rect, this.platformGroup, undefined, () => !this.player.climbing && !this.player.ziplining && !this.player.bubbling && !this.player.carting);
     this.physics.add.collider(this.enemyGroup, this.groundGroup);
     this.physics.add.collider(this.enemyGroup, this.platformGroup);
     this.mech.colliders(this.player, this.enemyGroup, this.groundGroup);
@@ -379,6 +379,7 @@ export class GameScene extends Phaser.Scene {
     this.player.ladders = L.ladders;
     this.player.ziplines = L.ziplines;
     this.player.bubbleVents = L.bubbleVents;
+    this.player.minecarts = L.minecarts;
     this.physics.add.overlap(this.player.rect, this.enemyGroup, (_p, e) => this.onPlayerTouchEnemy(e as Phaser.GameObjects.Rectangle));
     this.physics.add.overlap(this.player.rect, this.projectiles, (_p, pr) => this.onProjectileHitPlayer(pr as Phaser.Physics.Arcade.Sprite));
     this.physics.add.overlap(this.projectiles, this.groundGroup, (pr) => this.impactProjectile(pr as Phaser.Physics.Arcade.Sprite));
@@ -659,12 +660,12 @@ export class GameScene extends Phaser.Scene {
     const c = this.chapter.id;
     // v95 ch11: ground_11 exists now (grass strip from the clean Graveyard
     // photo) — stop falling back to ch10's grey blocks for ch11.
-    const art = c === 12 || c === 13 || c === 16 || c === 18 ? 1 : c === 15 || c === 17 ? 2 : c; // ch15/17 ground_2; ch16/18 ground_1
+    const art = c === 12 || c === 13 || c === 16 || c === 18 ? 1 : c === 19 ? 3 : c === 15 || c === 17 ? 2 : c; // ch15/17 ground_2; ch16/18 ground_1
     const key = `ground_${art}`;
     const meta = PROPS[key as keyof typeof PROPS];
     const fill = ({
       1: 0x3b2414, 2: 0x2a2d3c, 3: 0x1d1418, 4: 0x2c3a52, 5: 0x1c1230, 6: 0xd8dcef, 7: 0x1d4a5a,
-      8: 0x3a2a14, 9: 0x6a1878, 10: 0x0d0724, 11: 0x110e3b, 12: 0x1d1418, 13: 0x0d3048, 14: 0x8a5a2a, 15: 0x2a2d3c, 16: 0x3b2414, 17: 0x2a2d3c, 18: 0x3b2414,
+      8: 0x3a2a14, 9: 0x6a1878, 10: 0x0d0724, 11: 0x110e3b, 12: 0x1d1418, 13: 0x0d3048, 14: 0x8a5a2a, 15: 0x2a2d3c, 16: 0x3b2414, 17: 0x2a2d3c, 18: 0x3b2414, 19: 0x1d1418,
     } as Record<number, number>)[c] ?? 0x1b0f2e;
     const ground = this.level.ground;
     for (const seg of ground) {
@@ -765,7 +766,7 @@ export class GameScene extends Phaser.Scene {
   private buildPlatforms() {
     const c = this.chapter.id;
     // PRUEBA ch11: no plat_*_11 textures exist — use ch10's (Angelo delivers art).
-    const art = c === 11 ? 10 : c === 12 || c === 13 || c === 16 || c === 18 ? 1 : c === 15 || c === 17 ? 2 : c; // ch15/17 plat_*_2; ch16/18 plat_*_1
+    const art = c === 11 ? 10 : c === 12 || c === 13 || c === 16 || c === 18 ? 1 : c === 19 ? 3 : c === 15 || c === 17 ? 2 : c; // ch15/17 plat_*_2; ch16/18 plat_*_1
     for (const p of this.level.platforms) {
       const key = `${PLATFORM_ART[p.prop]}_${art}`;
       const meta = PROPS[key as keyof typeof PROPS];
@@ -790,7 +791,7 @@ export class GameScene extends Phaser.Scene {
   private buildProps() {
     const L = this.level;
     // PRUEBA ch11: no spikes_11 texture exists — use ch10's (Angelo delivers art).
-    const spikesKey = `spikes_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id === 14 ? 7 : this.chapter.id === 15 || this.chapter.id === 17 ? 2 : this.chapter.id === 16 || this.chapter.id === 18 ? 1 : this.chapter.id}`;
+    const spikesKey = `spikes_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 ? 1 : this.chapter.id === 14 ? 7 : this.chapter.id === 15 || this.chapter.id === 17 ? 2 : this.chapter.id === 16 || this.chapter.id === 18 ? 1 : this.chapter.id === 19 ? 3 : this.chapter.id}`;
     const spikes = PROPS[spikesKey as keyof typeof PROPS];
     for (const s of L.spikes) {
       const w = spikes.width * 0.8;
@@ -1127,7 +1128,7 @@ export class GameScene extends Phaser.Scene {
     const axisSign = Math.abs(input.axis) > 0.6 ? Math.sign(input.axis) : 0;
     if (axisSign !== 0 && this.prevAxisSign === 0) {
       if (axisSign === this.lastTapSign && time - this.lastTapAt < 450 && time > this.dashReadyAt
-        && !this.player.ziplining && !this.cutscene && !this.info.boss && this.level.mode !== "swim" && this.player.alive) {
+        && !this.player.ziplining && !this.player.carting && !this.cutscene && !this.info.boss && this.level.mode !== "swim" && this.player.alive) {
         this.dashReadyAt = time + 900;
         this.player.startDash(axisSign as 1 | -1, time);
         this.fx("fx_dust", "puff", this.player.x - axisSign * 30, this.player.body.bottom - 10, 0.22);
@@ -2122,7 +2123,7 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.enemies) e.remove();
     this.projectiles.clear(true, true);
     this.portal.swallow(p.sprite, () => {
-      if (this.info.index < LAST_LEVEL && this.info.chapter !== 18) { // ch18 fin: no caer en pruebas 13-1 (16->17 sigue)
+      if (this.info.index < LAST_LEVEL && this.info.chapter !== 19) { // ch18 fin: no caer en pruebas 13-1 (16->17 sigue)
         const next = this.info.index + 1;
         unlockLevel(next);
         if (this.info.boss) updateSave({ cleared: true });

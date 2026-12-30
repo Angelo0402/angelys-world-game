@@ -34,8 +34,8 @@ export const BG11_FG = { w: 3840, h: 2161, ty: 0.55 };
 export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
-export const LAST_CHAPTER: ChapterId = 18;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
+export const LAST_CHAPTER: ChapterId = 19;
 /** Chapter de pruebas (Angelo 2026-12-24): features nuevos viven aqui, no en levels reales. */
 export const TEST_CHAPTER: ChapterId = 13;
 export type MusicTrack =
@@ -329,6 +329,21 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     grip: 1,
     ambient: { color: 0xfff0b8, count: 90 },
   },
+  // Chapter 19 PRUEBA (Angelo 2026-12-30): F27 carrito minero, chapter
+  // completo asi. Arte seco cap.3 cuevas reusado, 0 sprites nuevos.
+  19: {
+    id: 19,
+    name: "The Crystal Minecart",
+    splash: "splash3",
+    background: "bg3",
+    music: "music_volcano",
+    enemies: ["firebat", "crab", "lavablob", "crab"],
+    maxAlive: 3,
+    spawnEvery: 2.0,
+    pitKind: "pit",
+    grip: 1,
+    ambient: { color: 0xffc46b, count: 90 },
+  },
   13: {
     id: 13,
     name: "Chapter de Pruebas",
@@ -432,6 +447,8 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 17, stage: 2, name: "The Dark Hollow", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 223, pieces: [], tip: "Find 6 star gems. Fireflies mark the safe way!" },
   { chapter: 18, stage: 1, name: "First Reflection", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 227, pieces: [], tip: "Hit a mirror to turn it. Guide the sunbeam!" },
   { chapter: 18, stage: 2, name: "The Sun Crystal", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 229, pieces: [], tip: "Find 6 star gems. Mirrors wake the sun crystal!" },
+  { chapter: 19, stage: 1, name: "First Ride", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 233, pieces: [], tip: "Walk into the minecart. JUMP jumps the cart!" },
+  { chapter: 19, stage: 2, name: "Crystal Rails", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 239, pieces: [], tip: "Find 6 star gems. Ride the carts, jump the gaps!" },
   { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline, Burbuja", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump, zipline y burbuja aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 

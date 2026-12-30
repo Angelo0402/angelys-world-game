@@ -84,6 +84,14 @@ export interface MirrorPuzzleDef {
   crystalX:number; crystalY:number; heartX:number; heartY:number;
 }
 
+/** F27 minecart (Angelo 2026-12-30): rail polyline, walk in and it rolls;
+ * slope sets speed (down fast, up slow). gaps = missing rail stretches
+ * crossed by JUMP (cart jumps too). Fall = safe ground, cart resets. */
+export interface MinecartDef {
+  points: { x: number; y: number }[];
+  gaps: { x0: number; x1: number }[];
+}
+
 export interface MineDef {
   x: number;
   y: number;
@@ -119,6 +127,7 @@ export interface LevelDef {
   vineBridges: VineBridgeDef[];
   darkZones: DarkZoneDef[];
   mirrorPuzzles: MirrorPuzzleDef[];
+  minecarts: MinecartDef[];
   signs: { x: number; y: number; text: string }[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
@@ -168,7 +177,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], mirrorPuzzles: [], signs: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], mirrorPuzzles: [], minecarts: [], signs: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -177,6 +186,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 19 ? buildCrystalMinecart(info)
     : info.chapter === 18 ? buildMirrorOfLight(info)
     : info.chapter === 17 ? buildFireflyHollow(info)
     : info.chapter === 16 ? buildBloomingVineBridge(info)
@@ -1185,6 +1195,70 @@ function buildMirrorOfLight(info: LevelInfo): LevelDef {
   L.gems.push({ x: 8750, y: GROUND_Y - 60 });
   L.portal = { x: 9200, y: GROUND_Y };
   L.width = 9600;
+  return L;
+}
+
+
+/** Chapter 19 PRUEBA — The Crystal Minecart (Angelo 2026-12-30).
+ * "Hay q hacer un chapter completamente asi": both stages are cart rides.
+ * Cave art (ch3), 0 new sprites, Angely untouched. Walk into cart, slope
+ * speed, JUMP = cart jump over missing rail, fall = safe floor below. */
+function buildCrystalMinecart(info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });
+  const P = (x: number, dy: number) => ({ x, y: GROUND_Y + dy });
+  if (info.stage === 1) {
+    g(-200, 9200, GROUND_Y);
+    L.signs.push({ x: 500, y: 110, text: "THE CRYSTAL MINECART" });
+    L.platforms.push({ x: 1200, y: GROUND_Y - 125, prop: "plat_log" }, { x: 1600, y: GROUND_Y - 240, prop: "plat_float" });
+    L.hearts.push({ x: 1600, y: GROUND_Y - 300 });
+    L.checkpoints.push({ x: 2100, y: GROUND_Y });
+    // Ride 1 (teach): down fast, up slow, one missing-rail gap.
+    L.minecarts.push({
+      points: [P(2500,-90), P(3200,-70), P(3900,-110), P(4600,-110), P(5300,-70), P(5900,-90)],
+      gaps: [{ x0: 4100, x1: 4400 }],
+    });
+    for (const x of [2900, 3550, 4950, 5600]) L.spikes.push({ x, y: GROUND_Y });
+    L.hearts.push({ x: 4250, y: GROUND_Y - 230 }); // over the gap
+    L.checkpoints.push({ x: 6300, y: GROUND_Y });
+    // Ride 2: steeper, two gaps.
+    L.minecarts.push({
+      points: [P(6700,-140), P(7300,-70), P(7900,-150), P(8500,-80)],
+      gaps: [{ x0: 7500, x1: 7800 }],
+    });
+    for (const x of [7000, 8200]) L.spikes.push({ x, y: GROUND_Y });
+    L.portal = { x: 8950, y: GROUND_Y };
+    L.width = 9300;
+    return L;
+  }
+  // 19-2: 6 gems, three rides, wider gaps.
+  g(-200, 12400, GROUND_Y);
+  L.signs.push({ x: 500, y: 110, text: "CRYSTAL RAILS" });
+  L.gems.push({ x: 1200, y: GROUND_Y - 60 });
+  L.platforms.push({ x: 1650, y: GROUND_Y - 125, prop: "plat_log" }, { x: 2000, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 2000, y: GROUND_Y - 300 });
+  L.checkpoints.push({ x: 2400, y: GROUND_Y });
+  L.minecarts.push({
+    points: [P(2800,-120), P(3500,-70), P(4200,-140), P(4900,-90), P(5500,-120)],
+    gaps: [{ x0: 4400, x1: 4700 }],
+  });
+  for (const x of [3150, 3850, 5200]) L.spikes.push({ x, y: GROUND_Y });
+  L.gems.push({ x: 4550, y: GROUND_Y - 250 });
+  L.checkpoints.push({ x: 5900, y: GROUND_Y });
+  L.minecarts.push({
+    points: [P(6300,-160), P(7000,-70), P(7700,-170), P(8400,-70), P(9000,-90)],
+    gaps: [{ x0: 7200, x1: 7500 }, { x0: 8600, x1: 8900 }],
+  });
+  for (const x of [6650, 8050]) L.spikes.push({ x, y: GROUND_Y });
+  L.gems.push({ x: 7350, y: GROUND_Y - 260 }, { x: 8725, y: GROUND_Y - 230 });
+  L.checkpoints.push({ x: 9400, y: GROUND_Y });
+  L.platforms.push({ x: 9900, y: GROUND_Y - 125, prop: "plat_log" }, { x: 10250, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 10250, y: GROUND_Y - 300 });
+  L.hearts.push({ x: 9900, y: GROUND_Y - 185 });
+  L.spikes.push({ x: 11200, y: GROUND_Y });
+  L.platforms.push({ x: 11200, y: GROUND_Y - 135, prop: "plat_medium" });
+  L.portal = { x: 11800, y: GROUND_Y };
+  L.width = 12200;
   return L;
 }
 

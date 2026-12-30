@@ -367,6 +367,7 @@ export class ChapterAmbience {
           drone: { freqs: [55], gain: 0.02 },
           events: [{ min: 1.5, max: 4, play: (at) => this.tone(at, 900, 0.14, 'sine', 0.045, 300, random(-0.7, 0.7)) }],
         };
+      case 19: // Minecart PRUEBA reusa volcano/cave
       case 3: // Volcano — fire crackle / wood burning + low rumble.
         return {
           drone: { freqs: [45], gain: 0.05 },

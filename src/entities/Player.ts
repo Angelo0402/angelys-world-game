@@ -7,7 +7,7 @@ import { Barks } from "../audio/barks";
 import { MAX_HEARTS, WEAPON_ORDER, type WeaponId } from "../config";
 import type { FrameInput } from "../input/controls";
 import type { GameScene } from "../scenes/GameScene";
-import type { BubbleVentDef, LadderDef, ZiplineDef } from "../world/level";
+import type { BubbleVentDef, LadderDef, MinecartDef, ZiplineDef } from "../world/level";
 import { MotionPolish } from "./motionPolish";
 
 /**
@@ -133,6 +133,15 @@ export class Player {
   /** F13 ground pound: straight slam down, impact on landing. */
   pounding = false;
   ziplinePoint: {x:number;y:number}|null = null;
+  /** F27 minecart: defs handed by scene; cartPoint = cart centre (rail y). */
+  minecarts: MinecartDef[] = [];
+  carting = false;
+  cartPoint: { x: number; y: number } | null = null;
+  cartSpeed = 0;
+  private cartDef?: MinecartDef;
+  private cartAir = false;
+  private cartVy = 0;
+  private cartReadyAt = 0;
   private zipDef?: ZiplineDef;
   private zipT = 0;
   private zipSpeed = 0;
@@ -365,6 +374,21 @@ export class Player {
       this.body.setVelocity((dx/len)*Math.max(this.zipSpeed,420), release?-620:(dy/len)*this.zipSpeed); }
     if (release) { this.jumpStart=this.scene.time.now; this.jumpCut=false; Audio.sfx("jump"); }
   }
+  /** Rail y at x on a cart track (null past the end). */
+  static railY(def: MinecartDef, x: number): number | null {
+    const pts = def.points;
+    if (x < pts[0].x || x > pts[pts.length - 1].x) return null;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (x >= a.x && x <= b.x) return a.y + (b.y - a.y) * ((x - a.x) / (b.x - a.x || 1));
+    }
+    return pts[pts.length - 1].y;
+  }
+  private exitCart(vx: number, vy: number) {
+    this.carting = false; this.cartDef = undefined; this.cartAir = false;
+    this.cartReadyAt = this.scene.time.now + 900;
+    this.body.setAllowGravity(true); this.body.setVelocity(vx, vy);
+  }
   private exitClimb() {
     this.climbing = false;
     this.climbLadder = undefined;
@@ -481,6 +505,63 @@ export class Player {
         }
       }
       if (this.bubbling) { this.sync(time); return; }
+    }
+
+    // --- F27 minecart (Angelo 2026-12-30, chapter 19 completo asi) ---
+    if (this.carting && this.cartDef && this.cartPoint) {
+      const def = this.cartDef, pt = this.cartPoint;
+      const endX = def.points[def.points.length - 1].x;
+      if (input.jumpPressed && !this.cartAir) {
+        this.cartAir = true; this.cartVy = -840; Audio.sfx("jump");
+        this.scene.fx("fx_spark", "hit", pt.x, pt.y, 0.35, 0xffd94d);
+      }
+      if (this.cartAir) {
+        this.cartVy += 1900 * dt;
+        pt.x += this.cartSpeed * dt; pt.y += this.cartVy * dt;
+        const ry = Player.railY(def, pt.x);
+        const inGap = def.gaps.some((gp) => pt.x > gp.x0 && pt.x < gp.x1);
+        if (ry !== null && !inGap && this.cartVy > 0 && pt.y >= ry) {
+          pt.y = ry; this.cartAir = false; Audio.sfx("tok");
+          this.scene.fx("fx_dust", "puff", pt.x, pt.y, 0.25);
+        } else if (pt.y >= 500) { // missed: safe floor, no heart loss
+          pt.y = 500; this.exitCart(this.cartSpeed * 0.4, -260);
+          this.scene.toast("Missed the rail! The cart rolls back");
+          this.sync(time); return;
+        }
+      } else {
+        const y0 = Player.railY(def, pt.x) ?? pt.y;
+        const y1 = Player.railY(def, Math.min(pt.x + 60, endX)) ?? y0;
+        const slope = (y1 - y0) / 60; // + = downhill
+        this.cartSpeed = Phaser.Math.Clamp(this.cartSpeed + slope * 1500 * dt + 60 * dt, 300, 820);
+        pt.x += this.cartSpeed * dt;
+        const inGap = def.gaps.some((gp) => pt.x > gp.x0 + 10 && pt.x < gp.x1 - 10);
+        if (inGap) { this.cartAir = true; this.cartVy = 60; } // rolled off missing rail
+        else pt.y = Player.railY(def, pt.x) ?? pt.y;
+        if (Math.random() < 0.4) this.scene.fx("fx_spark", "hit", pt.x - 34, pt.y + 4, 0.12, 0xffc46b);
+      }
+      if (pt.x >= endX - 6 && !this.cartAir) {
+        pt.x = endX; pt.y = def.points[def.points.length - 1].y;
+        this.exitCart(340, -420); Audio.sfx("spring");
+        this.sync(time); return;
+      }
+      body.x = pt.x - body.width / 2;
+      body.y = pt.y - 26 - body.height;
+      body.setVelocity(this.cartSpeed, this.cartAir ? this.cartVy : 0);
+      this.facing = 1;
+      this.setAnim("angely", this.cartAir ? "jump" : "idle");
+      this.sync(time); return;
+    } else if (this.state === "normal" && !this.swim && !this.climbing && !this.ziplining && !this.bubbling && grounded && time >= this.cartReadyAt) {
+      for (const def of this.minecarts) {
+        const s = def.points[0];
+        if (Math.abs(this.x - s.x) < 64 && Math.abs(body.bottom - (s.y + 90)) < 130) {
+          this.carting = true; this.cartDef = def; this.cartAir = false;
+          this.cartPoint = { x: s.x, y: s.y }; this.cartSpeed = 340;
+          body.setAllowGravity(false); Audio.sfx("tok");
+          this.scene.toast("Minecart! JUMP jumps the cart over gaps");
+          break;
+        }
+      }
+      if (this.carting) { this.sync(time); return; }
     }
 
     // --- F7 zipline ---
@@ -922,7 +1003,7 @@ export class Player {
    *  `pool` lets the caller pick a context bark (e.g. squishy attack) over the default hurt pool. */
   hurt(fromX: number, pool?: SfxName[]): boolean {
     if (!this.alive || this.invulnerable || this.state === "celebrate" || this.state === "pickup") return false;
-    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline();
+    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline(); if (this.carting) this.exitCart(0,0);
     this.hearts = Math.max(0, this.hearts - 1);
     this.scene.onHeartsChanged(this.hearts);
     Audio.sfx("player_hurt");
@@ -955,7 +1036,7 @@ export class Player {
   /** Pit or lava: lose one heart and return to the checkpoint. A Star Shield skips the heart. */
   fall(respawnX: number, respawnY: number) {
     if (!this.alive) return;
-    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline();
+    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline(); if (this.carting) this.exitCart(0,0);
     if (this.shielded) {
       this.body.reset(respawnX, respawnY);
       this.body.setVelocity(0, 0);
@@ -982,7 +1063,7 @@ export class Player {
   }
 
   private die() {
-    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline();
+    if (this.climbing) this.exitClimb(); if (this.ziplining) this.exitZipline(); if (this.carting) this.exitCart(0,0);
     this.state = "dead";
     Audio.sfx("player_defeat");
     this.body.setVelocity(-this.facing * 120, -260);

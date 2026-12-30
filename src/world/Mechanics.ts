@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef, type MirrorPuzzleDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef, type MirrorPuzzleDef, type MinecartDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -140,6 +140,7 @@ export class Mechanics {
   private darkHalo?: Phaser.GameObjects.Image;
   private darkAlpha = 0;
   private darkToasted = false;
+  private minecarts: { def: MinecartDef; g: Phaser.GameObjects.Graphics; cart: Phaser.GameObjects.Graphics }[] = [];
   private mirrorPuzzles: { def: MirrorPuzzleDef; steps: number[]; lit: boolean; g: Phaser.GameObjects.Graphics; lastHit: number }[] = [];
   private twinDoorReadyAt = 0;
   private twinDoorInside = false;
@@ -200,6 +201,7 @@ export class Mechanics {
       this.darkHalo = scene.add.image(0, 0, "firefly_halo").setDepth(91).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
     }
     for (const p of level.mirrorPuzzles) this.addMirrorPuzzle(p);
+    for (const c of level.minecarts) this.addMinecart(c);
     for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
@@ -214,7 +216,7 @@ export class Mechanics {
     if (this.chapter.id === 14) return `${name}_${name.startsWith("plat") ? 14 : 7}`;
     if (this.chapter.id === 15 || this.chapter.id === 17) return `${name}_2`; // ch15/17 arte seco cap.2
     // ch16 arte seco cap.1 (block_1/crate_1/plat_*_1), como ch12/13.
-    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 || this.chapter.id === 16 || this.chapter.id === 18 ? 1 : this.chapter.id}`;
+    return `${name}_${this.chapter.id === 11 ? 10 : this.chapter.id === 12 || this.chapter.id === 13 || this.chapter.id === 16 || this.chapter.id === 18 ? 1 : this.chapter.id === 19 ? 3 : this.chapter.id}`;
   }
 
   // ----------------------------------------------------------------- build
@@ -757,6 +759,7 @@ export class Mechanics {
     this.updateVineBridges(time);
     this.updateDarkZones(player, time);
     this.updateMirrorPuzzles(time);
+    this.updateMinecarts(player, time);
     for (const h of this.hints) {
       if (h.shown || (h.when && !h.when())) continue;
       if (player.x > h.x && player.x < h.x + 420 && (h.y === undefined || Math.abs(player.body.bottom - h.y) < 300)) {
@@ -930,6 +933,79 @@ export class Mechanics {
         g.lineStyle(3, 0xffffff, 0.95).lineBetween(m.x - hx * 0.55, m.y - hy * 0.55 - 4, m.x + hx * 0.2, m.y + hy * 0.2 - 4);
         g.fillStyle(0xffd94d, 1).fillCircle(m.x, m.y, 9);
       });
+    }
+  }
+
+
+  // ---------------------------------------------------------------- F27 minecart
+  /** Code-drawn rail + cart, 0 new sprites. Rail breaks at gaps. */
+  private addMinecart(def: MinecartDef) {
+    const g = this.scene.add.graphics().setDepth(15);
+    const cart = this.scene.add.graphics().setDepth(58);
+    this.minecarts.push({ def, g, cart });
+    this.hints.push({ x: def.points[0].x - 460, y: def.points[0].y, text: "Walk into the minecart! JUMP jumps the cart", shown: false });
+    // static rail
+    const inGap = (x: number) => def.gaps.some((gp) => x > gp.x0 && x < gp.x1);
+    for (let x = def.points[0].x; x < def.points[def.points.length - 1].x; x += 46) {
+      if (inGap(x + 23)) continue;
+      const y = this.railYAt(def, x + 23);
+      g.fillStyle(0x6b4423, 1).fillRect(x, y + 8, 34, 9); // tie
+      if ((x / 46) % 4 < 1) g.lineStyle(7, 0x4a2c14, 0.9).lineBetween(x + 17, y + 14, x + 17, 500); // support
+    }
+    for (const off of [0, 7]) {
+      g.lineStyle(off ? 3 : 5, off ? 0xd8d8e8 : 0x8a8aa8, 1);
+      let pen = false;
+      for (let x = def.points[0].x; x <= def.points[def.points.length - 1].x; x += 23) {
+        if (inGap(x)) { pen = false; continue; }
+        const y = this.railYAt(def, x) + off;
+        if (!pen) { g.beginPath(); g.moveTo(x, y); pen = true; } else g.lineTo(x, y);
+      }
+      g.strokePath();
+    }
+    // gap warning flags
+    for (const gp of def.gaps) for (const fx of [gp.x0 - 26, gp.x1 + 26]) {
+      const fy = this.railYAt(def, fx);
+      g.lineStyle(4, 0x6b4423, 1).lineBetween(fx, fy, fx, fy - 64);
+      g.fillStyle(0xffd94d, 1).fillTriangle(fx, fy - 64, fx, fy - 40, fx + 34, fy - 52);
+    }
+  }
+  private railYAt(def: MinecartDef, x: number): number {
+    const pts = def.points;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (x >= a.x && x <= b.x) return a.y + (b.y - a.y) * ((x - a.x) / (b.x - a.x || 1));
+    }
+    return pts[pts.length - 1].y;
+  }
+  /** QA state. */
+  minecartState() {
+    const p = this.scene.player;
+    return this.minecarts.map((c) => ({ startX: c.def.points[0].x, gaps: c.def.gaps.length, riding: !!p?.carting, cartX: p?.cartPoint ? Math.round(p.cartPoint.x) : null, speed: Math.round(p?.cartSpeed ?? 0) }));
+  }
+  private updateMinecarts(player: Player, time: number) {
+    for (const c of this.minecarts) {
+      const riding = player.carting && player.cartPoint && player.cartPoint.x >= c.def.points[0].x - 80 && player.cartPoint.x <= c.def.points[c.def.points.length - 1].x + 80;
+      const pt = riding && player.cartPoint ? player.cartPoint : c.def.points[0];
+      const g = c.cart; g.clear();
+      const bob = riding ? Math.sin(time / 45) * 1.6 : 0;
+      const x = pt.x, y = pt.y + bob;
+      // crystal load
+      g.fillStyle(0x9fe6ff, 1).fillTriangle(x - 30, y - 44, x - 12, y - 44, x - 21, y - 76);
+      g.fillStyle(0xffd94d, 1).fillTriangle(x - 4, y - 46, x + 16, y - 46, x + 6, y - 84);
+      g.fillStyle(0xff7ac8, 1).fillTriangle(x + 18, y - 44, x + 34, y - 44, x + 26, y - 70);
+      // wooden bucket
+      g.fillStyle(0x8a5a2b, 1).fillTriangle(x-52,y-48,x+52,y-48,x+40,y-8).fillTriangle(x-52,y-48,x+40,y-8,x-40,y-8);
+      g.lineStyle(4, 0x5a3418, 1).lineBetween(x-52,y-48,x+52,y-48).lineBetween(x+52,y-48,x+40,y-8).lineBetween(x+40,y-8,x-40,y-8).lineBetween(x-40,y-8,x-52,y-48);
+      g.lineStyle(3, 0x6b4423, 1).lineBetween(x - 48, y - 32, x + 48, y - 32).lineBetween(x - 18, y - 48, x - 14, y - 8).lineBetween(x + 18, y - 48, x + 14, y - 8);
+      g.fillStyle(0xd8a83a, 1).fillRect(x - 54, y - 54, 108, 9);
+      // wheels
+      for (const wx of [x - 32, x + 32]) {
+        g.fillStyle(0x2a2a3a, 1).fillCircle(wx, y - 2, 15);
+        g.lineStyle(3, 0xb8b8d0, 1).strokeCircle(wx, y - 2, 15);
+        const a = (riding ? pt.x / 15 : 0);
+        g.lineBetween(wx - Math.cos(a) * 12, y - 2 - Math.sin(a) * 12, wx + Math.cos(a) * 12, y - 2 + Math.sin(a) * 12);
+        g.fillStyle(0xffd94d, 1).fillCircle(wx, y - 2, 4);
+      }
     }
   }
 
