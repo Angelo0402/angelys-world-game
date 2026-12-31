@@ -34,8 +34,8 @@ export const BG11_FG = { w: 3840, h: 2161, ty: 0.55 };
 export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
-export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
-export const LAST_CHAPTER: ChapterId = 20;
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21;
+export const LAST_CHAPTER: ChapterId = 21;
 /** Chapter de pruebas (Angelo 2026-12-24): features nuevos viven aqui, no en levels reales. */
 export const TEST_CHAPTER: ChapterId = 13;
 export type MusicTrack =
@@ -359,6 +359,21 @@ export const CHAPTERS: Record<ChapterId, ChapterDef> = {
     grip: 1,
     ambient: { color: 0xffb8d8, count: 70 },
   },
+  // Chapter 21 PRUEBA (Angelo 2026-12-31): F29 puente manivela, chapter
+  // nuevo TODO nuevo: arte valle engranajes/molinos nuevo, mecanica nueva.
+  21: {
+    id: 21,
+    name: "The Golden Crank",
+    splash: "splash21",
+    background: "bg21",
+    music: "music_clock",
+    enemies: [],
+    maxAlive: 0,
+    spawnEvery: 9,
+    pitKind: "pit",
+    grip: 1,
+    ambient: { color: 0xffd98a, count: 80 },
+  },
   13: {
     id: 13,
     name: "Chapter de Pruebas",
@@ -466,6 +481,8 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 19, stage: 2, name: "Crystal Rails", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 239, pieces: [], tip: "Find 6 star gems. Ride the carts, jump the gaps!" },
   { chapter: 20, stage: 1, name: "First Parade", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 241, pieces: [], tip: "Walk by a baby and it follows you. Take them home!" },
   { chapter: 20, stage: 2, name: "Festival Parade", mode: "run", goal: "gems", need: 6, terrain: "flat", seed: 251, pieces: [], tip: "Find 6 star gems. Sing the hedgehogs aside!" },
+  { chapter: 21, stage: 1, name: "Crank Valley", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 257, pieces: [], tip: "Hit the golden crank! The bridge will swing down" },
+  { chapter: 21, stage: 2, name: "Windmill Crossing", mode: "run", goal: "gems", need: 6, terrain: "flat", seed: 263, pieces: [], tip: "Find 6 star gems. Crank every bridge down!" },
   { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline, Burbuja", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump, zipline y burbuja aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 

@@ -388,8 +388,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.arrows, this.mech.wallGroup, (a) => this.breakArrow(a as Phaser.Physics.Arcade.Sprite));
     this.physics.add.overlap(this.arrows, this.mech.crateGroup, (a) => this.breakArrow(a as Phaser.Physics.Arcade.Sprite));
     // F15: projectiles/arrows can also trigger the crystal switch.
-    this.physics.add.overlap(this.projectiles, this.mech.crystalGroup, (pr) => { const s = pr as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds()) || this.mech.vineAt(s.getBounds()) || this.mech.mirrorAt(s.getBounds())) this.impactProjectile(s); });
-    this.physics.add.overlap(this.arrows, this.mech.crystalGroup, (a) => { const s = a as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds()) || this.mech.vineAt(s.getBounds()) || this.mech.mirrorAt(s.getBounds())) this.breakArrow(s); });
+    this.physics.add.overlap(this.projectiles, this.mech.crystalGroup, (pr) => { const s = pr as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds()) || this.mech.vineAt(s.getBounds()) || this.mech.crankAt(s.getBounds()) || this.mech.mirrorAt(s.getBounds())) this.impactProjectile(s); });
+    this.physics.add.overlap(this.arrows, this.mech.crystalGroup, (a) => { const s = a as Phaser.Physics.Arcade.Sprite; if (this.mech.crystalAt(s.getBounds()) || this.mech.vineAt(s.getBounds()) || this.mech.crankAt(s.getBounds()) || this.mech.mirrorAt(s.getBounds())) this.breakArrow(s); });
     this.physics.add.overlap(this.player.rect, this.hazards, (_p, h) => {
       if (!this.cutscene) this.player.hurt((h as Phaser.GameObjects.Rectangle).x);
     });
@@ -665,7 +665,7 @@ export class GameScene extends Phaser.Scene {
     const meta = PROPS[key as keyof typeof PROPS];
     const fill = ({
       1: 0x3b2414, 2: 0x2a2d3c, 3: 0x1d1418, 4: 0x2c3a52, 5: 0x1c1230, 6: 0xd8dcef, 7: 0x1d4a5a,
-      8: 0x3a2a14, 9: 0x6a1878, 10: 0x0d0724, 11: 0x110e3b, 12: 0x1d1418, 13: 0x0d3048, 14: 0x8a5a2a, 15: 0x2a2d3c, 16: 0x3b2414, 17: 0x2a2d3c, 18: 0x3b2414, 19: 0x1d1418, 20: 0x6e4b32,
+      8: 0x3a2a14, 9: 0x6a1878, 10: 0x0d0724, 11: 0x110e3b, 12: 0x1d1418, 13: 0x0d3048, 14: 0x8a5a2a, 15: 0x2a2d3c, 16: 0x3b2414, 17: 0x2a2d3c, 18: 0x3b2414, 19: 0x1d1418, 20: 0x6e4b32, 21: 0x4a3220,
     } as Record<number, number>)[c] ?? 0x1b0f2e;
     const ground = this.level.ground;
     for (const seg of ground) {
@@ -674,7 +674,7 @@ export class GameScene extends Phaser.Scene {
       const len = seg.x1 - seg.x0;
       const body = this.add.rectangle(seg.x0 + len / 2, seg.y + 400, len, 800).setVisible(false);
       this.groundGroup.add(body);
-      this.add.rectangle(seg.x0 + len / 2, top + meta.height * 0.5, len - 6, c === 12 || c === 16 || c === 18 || c === 20 ? 120 : GAME_H + 200, fill) // ch16: short fill so lower safe floors show.setOrigin(0.5, 0).setDepth(9); // F13: short fill so cave shows
+      this.add.rectangle(seg.x0 + len / 2, top + meta.height * 0.5, len - 6, c === 12 || c === 16 || c === 18 || c === 20 || c === 21 ? 120 : GAME_H + 200, fill) // ch16: short fill so lower safe floors show.setOrigin(0.5, 0).setDepth(9); // F13: short fill so cave shows
       // v60 (Angelo, 2026-11-05 playtest): ch4's terrace faces were flat
       // untextured navy slabs. Tile the ground's own ice texture down the
       // face; the flat fill stays behind it as the solid backing. The face

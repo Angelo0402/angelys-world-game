@@ -100,6 +100,11 @@ export interface ParadeDef {
   homeX: number;
   doorX: number;
 }
+/** F29 crank bridge (Angelo 2026-12-31, chapter 21 TODO nuevo): deck
+ * stands vertical at x0; hit golden crank (ACTION) and it swings down
+ * 90 degrees over the pit to x1. Hit again to raise it. No timer.
+ * Fall = safe low floor + spring back up, no heart loss. */
+export interface CrankBridgeDef { crankX: number; x0: number; x1: number; y: number; }
 export interface MineDef {
   x: number;
   y: number;
@@ -137,6 +142,7 @@ export interface LevelDef {
   mirrorPuzzles: MirrorPuzzleDef[];
   minecarts: MinecartDef[];
   parades: ParadeDef[];
+  crankBridges: CrankBridgeDef[];
   signs: { x: number; y: number; text: string }[];
   /** F13: cracked floor plugs flush with ground; only ground pound breaks them. */
   poundFloors: Spot[];
@@ -186,7 +192,7 @@ function rng(seed: number) {
 function emptyLevel(mode: LevelMode): LevelDef {
   return {
     mode, width: 0, top: 0, bottom: 0, ground: [], platforms: [], landings: [], ladders: [], ziplines: [], chests: [], graves: [], hearts: [], checkpoints: [], spikes: [], walls: [], crates: [],
-    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], mirrorPuzzles: [], minecarts: [], parades: [], signs: [], portal: { x: 0, y: GROUND_Y },
+    springs: [], movers: [], crumbles: [], targets: [], mines: [], gems: [], stars: [], poundFloors: [], crystalDoors: [], bubbleVents: [], twinDoors: [], vineBridges: [], darkZones: [], mirrorPuzzles: [], minecarts: [], parades: [], crankBridges: [], signs: [], portal: { x: 0, y: GROUND_Y },
   };
 }
 
@@ -195,6 +201,7 @@ export function buildLevel(info: LevelInfo): LevelDef {
   const L = info.chapter === 10 && info.boss ? crystalCrownArena(emptyLevel("run"))
     : info.boss && info.chapter === 8 ? duneArena(emptyLevel("run"))
     : info.boss ? bossLevel(emptyLevel("run"), info.chapter)
+    : info.chapter === 21 ? buildGoldenCrank(info)
     : info.chapter === 20 ? buildBabyParade(info)
     : info.chapter === 19 ? buildCrystalMinecart(info)
     : info.chapter === 18 ? buildMirrorOfLight(info)
@@ -1213,6 +1220,60 @@ function buildMirrorOfLight(info: LevelInfo): LevelDef {
  * TODO nuevo: festival meadow art, babies + hedgehog new, no reuse.
  * Walk by a baby -> follows in line; bring all home -> they sing,
  * hedgehog rolls aside, flower door opens. No punishment. */
+
+/** Chapter 21 PRUEBA — The Golden Crank (Angelo 2026-12-31).
+ * F29 chapter nuevo TODO nuevo: valle engranajes/molinos, arte nuevo,
+ * puentes manivela que bajan girando. Caer = piso bajo + resorte. */
+function buildGoldenCrank(info: LevelInfo): LevelDef {
+  const L = emptyLevel("run");
+  const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });
+  const pit = (x0: number, x1: number) => {
+    g(x0, x1, GROUND_Y + 64); // safe low floor
+    L.springs.push({ x: (x0 + x1) / 2, y: GROUND_Y + 64 });
+    L.crankBridges.push({ crankX: x0 - 150, x0, x1, y: GROUND_Y });
+  };
+  if (info.stage === 1) {
+    L.signs.push({ x: 500, y: 110, text: "THE GOLDEN CRANK" });
+    g(-200, 3000, GROUND_Y);
+    L.platforms.push({ x: 1400, y: GROUND_Y - 125, prop: "plat_log" }, { x: 1800, y: GROUND_Y - 240, prop: "plat_float" });
+    L.hearts.push({ x: 1800, y: GROUND_Y - 300 });
+    L.checkpoints.push({ x: 2400, y: GROUND_Y });
+    pit(3000, 3460);
+    g(3460, 6200, GROUND_Y);
+    L.checkpoints.push({ x: 3900, y: GROUND_Y });
+    L.platforms.push({ x: 4700, y: GROUND_Y - 125, prop: "plat_log" }, { x: 5100, y: GROUND_Y - 240, prop: "plat_float" });
+    L.hearts.push({ x: 5100, y: GROUND_Y - 300 });
+    pit(6200, 6660);
+    g(6660, 9300, GROUND_Y);
+    L.checkpoints.push({ x: 7100, y: GROUND_Y });
+    L.portal = { x: 8750, y: GROUND_Y };
+    L.width = 9300;
+    return L;
+  }
+  L.signs.push({ x: 500, y: 110, text: "WINDMILL CROSSING" });
+  g(-200, 3200, GROUND_Y);
+  L.gems.push({ x: 1200, y: GROUND_Y - 60 });
+  L.platforms.push({ x: 1650, y: GROUND_Y - 125, prop: "plat_log" }, { x: 2050, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 2050, y: GROUND_Y - 300 });
+  L.checkpoints.push({ x: 2600, y: GROUND_Y });
+  pit(3200, 3660);
+  g(3660, 6600, GROUND_Y);
+  L.gems.push({ x: 4200, y: GROUND_Y - 60 });
+  L.checkpoints.push({ x: 4500, y: GROUND_Y });
+  L.platforms.push({ x: 5200, y: GROUND_Y - 125, prop: "plat_log" }, { x: 5600, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 5600, y: GROUND_Y - 300 });
+  pit(6600, 7060);
+  g(7060, 10200, GROUND_Y);
+  L.gems.push({ x: 7600, y: GROUND_Y - 60 });
+  L.checkpoints.push({ x: 7900, y: GROUND_Y });
+  L.platforms.push({ x: 8700, y: GROUND_Y - 125, prop: "plat_log" }, { x: 9100, y: GROUND_Y - 240, prop: "plat_float" });
+  L.gems.push({ x: 9100, y: GROUND_Y - 300 });
+  L.hearts.push({ x: 8700, y: GROUND_Y - 185 });
+  L.portal = { x: 9700, y: GROUND_Y };
+  L.width = 10200;
+  return L;
+}
+
 function buildBabyParade(info: LevelInfo): LevelDef {
   const L = emptyLevel("run");
   const g = (x0: number, x1: number, y: number) => L.ground.push({ x0, x1, y });

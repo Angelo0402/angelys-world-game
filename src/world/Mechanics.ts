@@ -6,7 +6,7 @@ import { GAME_H, GROUND_Y, type ChapterDef } from "../config";
 import { PUSH_SPEED, type Player } from "../entities/Player";
 import type { GameScene } from "../scenes/GameScene";
 import { backPlatform } from "./backing";
-import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef, type MirrorPuzzleDef, type MinecartDef, type ParadeDef } from "./level";
+import { BLOCK_H, BLOCK_W, CRATE_SIZE, type LevelDef, type MineDef, type MoverDef, type PlatformDef, type Spot, type TargetDef, type WallDef, type ZiplineDef, type CrystalDoorDef, type BubbleVentDef, type TwinDoorDef, type VineBridgeDef, type DarkZoneDef, type MirrorPuzzleDef, type MinecartDef, type ParadeDef, type CrankBridgeDef } from "./level";
 
 interface Wall {
   def: WallDef;
@@ -85,6 +85,13 @@ interface VineBridge {
   growStart: number;
   lastLeaf: number;
 }
+interface CrankBridge {
+  def: CrankBridgeDef;
+  g: Phaser.GameObjects.Graphics;
+  segs: { cx: number; body: Phaser.Physics.Arcade.StaticBody }[];
+  /** 0 = vertical (up), 1 = flat (down). Animated on toggle. */
+  k: number; target: number; startK: number; startAt: number; lastHit: number;
+}
 interface CrystalDoor { def: CrystalDoorDef; body: Phaser.GameObjects.Rectangle; slab: Phaser.GameObjects.Graphics; crystal: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; open: boolean; }
 interface PoundFloor { def: Spot; body: Phaser.GameObjects.Rectangle; parts: Phaser.GameObjects.Image[]; outline: Phaser.GameObjects.Graphics; broken: boolean; }
 interface Hint {
@@ -134,6 +141,7 @@ export class Mechanics {
   private bubbleVents: { def: BubbleVentDef; g: Phaser.GameObjects.Graphics }[] = [];
   private twinDoors: { def: TwinDoorDef; g: Phaser.GameObjects.Graphics }[] = [];
   private vineBridges: VineBridge[] = [];
+  private crankBridges: CrankBridge[] = [];
   private darkZones: DarkZoneDef[] = [];
   private darkOverlays: Phaser.GameObjects.Rectangle[] = [];
   private darkFx?: Phaser.GameObjects.Graphics;
@@ -203,6 +211,7 @@ export class Mechanics {
     for (const p of level.mirrorPuzzles) this.addMirrorPuzzle(p);
     for (const c of level.minecarts) this.addMinecart(c);
     for (const p of level.parades) this.addParade(p);
+    for (const c of level.crankBridges) this.addCrankBridge(c);
     for (const s of level.signs) scene.add.text(s.x, s.y, s.text, { fontFamily: "Trebuchet MS, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#ffe7a3", stroke: "#2a1640", strokeThickness: 5 }).setOrigin(0.5).setDepth(14);
     this.wallGroup.refresh();
     this.bridgeGroup.refresh();
@@ -758,6 +767,7 @@ export class Mechanics {
       if (!inside) this.twinDoorInside = false;
     }
     this.updateVineBridges(time);
+    this.updateCrankBridges(time);
     this.updateDarkZones(player, time);
     this.updateMirrorPuzzles(time);
     this.updateMinecarts(player, time);
@@ -1315,6 +1325,7 @@ export class Mechanics {
   hammerAt(r: Phaser.Geom.Rectangle) {
     if (this.crystalAt(r)) return true;
     if (this.vineAt(r)) return true;
+    if (this.crankAt(r)) return true;
     if (this.mirrorAt(r)) return true;
     let hit = false;
     for (const w of this.walls) {
@@ -1413,6 +1424,7 @@ export class Mechanics {
   swordAt(r: Phaser.Geom.Rectangle) {
     if (this.crystalAt(r)) return true;
     if (this.vineAt(r)) return true;
+    if (this.crankAt(r)) return true;
     if (this.mirrorAt(r)) return true;
     for (const w of this.walls) {
       if (w.broken || !w.def.breakable) continue;
@@ -1432,6 +1444,7 @@ export class Mechanics {
   /** Arrow vs star targets. Returns true if one was hit. */
   arrowAt(r: Phaser.Geom.Rectangle) {
     if (this.vineAt(r)) return true;
+    if (this.crankAt(r)) return true;
     if (this.mirrorAt(r)) return true;
     for (const t of this.targets) {
       if (t.hit) continue;
@@ -1626,11 +1639,163 @@ export class Mechanics {
     g.fillStyle(0x8fe06a, 1).fillEllipse(d.seedX + 16 + sway, d.seedY - 112, 36, 16);
   }
 
+
+  // ---------------------------------------------------------------- F29 crank bridge
+
+  /** F29: golden crank + plank deck standing vertical at the pit edge.
+   * Hit the crank (ACTION/projectile, crystalGroup pattern) and the deck
+   * swings down 90 degrees over ~1.1s; hit again to raise it. Deck
+   * segments are one-way bodies enabled only once flat. No timer. */
+  private addCrankBridge(def: CrankBridgeDef) {
+    const g = this.scene.add.graphics().setDepth(13.8);
+    const segW = 90;
+    const n = Math.max(1, Math.ceil((def.x1 - def.x0) / segW));
+    const segs: CrankBridge["segs"] = [];
+    for (let i = 0; i < n; i++) {
+      const cx = def.x0 + (i + 0.5) * segW;
+      const { body } = this.oneWayBody(cx, def.y, segW + 6, this.vineGroup);
+      body.enable = false;
+      segs.push({ cx, body: body as unknown as Phaser.Physics.Arcade.StaticBody });
+    }
+    const zone = this.scene.add.rectangle(def.crankX, def.y - 70, 110, 150).setVisible(false);
+    this.crystalGroup.add(zone);
+    const c: CrankBridge = { def, g, segs, k: 0, target: 0, startK: 0, startAt: 0, lastHit: -9999 };
+    this.crankBridges.push(c);
+    this.hints.push({ x: def.crankX - 520, y: def.y, text: "Hit the golden crank! The bridge swings down", shown: false, when: () => c.target === 0 });
+  }
+
+  crankState() {
+    return this.crankBridges.map((c) => ({ x0: c.def.x0, x1: c.def.x1, k: +c.k.toFixed(2), down: c.k >= 0.98, up: c.k <= 0.02 }));
+  }
+
+  /** Any weapon hit on the crank toggles the bridge (600ms cooldown). */
+  crankAt(r: Phaser.Geom.Rectangle): boolean {
+    for (const c of this.crankBridges) {
+      const cr = new Phaser.Geom.Rectangle(c.def.crankX - 55, c.def.y - 145, 110, 150);
+      if (!Phaser.Geom.Rectangle.Overlaps(r, cr)) continue;
+      const now = this.scene.time.now;
+      if (now - c.lastHit < 600) return true;
+      c.lastHit = now;
+      c.startK = c.k;
+      c.startAt = now;
+      c.target = c.target === 1 ? 0 : 1;
+      Audio.sfx("target_hit");
+      this.scene.fx("fx_spark", "hit", c.def.crankX, c.def.y - 70, 0.55, 0xffd98a);
+      this.leafBurst(c.def.crankX, c.def.y - 70, 10);
+      this.scene.toast(c.target === 1 ? "The crank bridge swings down!" : "The crank bridge rises!");
+      return true;
+    }
+    return false;
+  }
+
+  private updateCrankBridges(time: number) {
+    for (const c of this.crankBridges) {
+      if (c.k !== c.target) {
+        const t = Math.min(1, (time - c.startAt) / 1100);
+        const e = t * t * (3 - 2 * t); // smoothstep: heavy deck ease
+        c.k = c.startK + (c.target - c.startK) * e;
+        if (t >= 1) {
+          c.k = c.target;
+          Audio.sfx("bridge_rise");
+          this.scene.cameras.main.shake(160, 0.0025);
+          if (c.target === 1) this.scene.toast("Bridge down! Cross it");
+        }
+      }
+      const flat = c.k >= 0.98;
+      for (const s of c.segs) if (s.body.enable !== flat) s.body.enable = flat;
+      this.drawCrankBridge(c, time);
+    }
+  }
+
+  /** Detailed code-drawn deck: shaded planks with grain, iron bands,
+   * side rails, pivot gear + chains, golden crank wheel with spokes. */
+  private drawCrankBridge(c: CrankBridge, time: number) {
+    const d = c.def, g = c.g;
+    g.clear();
+    const len = d.x1 - d.x0;
+    const ang = -Math.PI / 2 * (1 - c.k); // -90deg vertical -> 0 flat
+    const px = d.x0, py = d.y;
+    const dirX = Math.cos(ang), dirY = Math.sin(ang);
+    const nX = -dirY, nY = dirX; // deck normal (up when flat)
+    const pt = (along: number, off: number) => ({ x: px + dirX * along + nX * off, y: py + dirY * along + nY * off });
+    // Chains from far post top to deck tip (taut when flat).
+    g.lineStyle(3, 0x3a3f4a, 0.85);
+    const tip = pt(len - 8, 6);
+    g.lineBetween(d.x1 + 6, d.y - 92, tip.x, tip.y);
+    g.lineBetween(d.x0 - 6, d.y - 92, pt(10, 6).x, pt(10, 6).y);
+    // Deck body: layered planks with wood shading + grain lines.
+    const plank = (off0: number, off1: number, color: number, alpha = 1) => {
+      const a = pt(0, off0), b = pt(len, off0), cc = pt(len, off1), e = pt(0, off1);
+      g.fillStyle(color, alpha).fillPoints([a, b, cc, e] as Phaser.Math.Vector2[], true);
+    };
+    plank(4, -26, 0x5d3a1e);          // dark underside
+    plank(4, -6, 0x8a5a2e);           // main wood
+    plank(4, 0, 0xb07a3e);            // lit top edge
+    plank(0, -2, 0xd9a45c);           // sun highlight strip
+    g.lineStyle(2, 0x4a2c14, 0.75);
+    for (let s = 46; s < len; s += 46) { const a = pt(s, 3), b = pt(s, -24); g.lineBetween(a.x, a.y, b.x, b.y); }
+    g.lineStyle(1.5, 0x6e4520, 0.6);
+    for (const off of [-10, -17]) { const a = pt(6, off), b = pt(len - 6, off); g.lineBetween(a.x, a.y, b.x, b.y); }
+    // Iron bands + rivets.
+    for (let s = 90; s < len; s += 150) {
+      const a = pt(s - 7, 5), b = pt(s + 7, 5), cc = pt(s + 7, -27), e = pt(s - 7, -27);
+      g.fillStyle(0x454b59, 1).fillPoints([a, b, cc, e] as Phaser.Math.Vector2[], true);
+      g.fillStyle(0x9aa3b5, 1);
+      for (const off of [-2, -20]) { const r = pt(s, off); g.fillCircle(r.x, r.y, 2.6); }
+    }
+    // Side rail posts + rope (only reads when deck is down-ish).
+    if (c.k > 0.55) {
+      g.lineStyle(3, 0xc9a86a, 0.9);
+      const a = pt(14, 44), b = pt(len - 14, 44);
+      g.lineBetween(a.x, a.y, b.x, b.y);
+      g.fillStyle(0x6e4520, 1);
+      for (let s = 14; s < len; s += 92) { const p0 = pt(s, 4), p1 = pt(s, 46); g.lineStyle(6, 0x6e4520, 1).lineBetween(p0.x, p0.y, p1.x, p1.y); }
+    }
+    // Anchor posts both sides with caps.
+    for (const postX of [d.x0 - 8, d.x1 + 8]) {
+      g.fillStyle(0x4a3220, 1).fillRect(postX - 9, d.y - 96, 18, 100);
+      g.fillStyle(0x6e4a28, 1).fillRect(postX - 9, d.y - 96, 7, 100);
+      g.fillStyle(0xffc95e, 1).fillCircle(postX, d.y - 100, 9);
+      g.fillStyle(0xffe9a8, 1).fillCircle(postX - 3, d.y - 103, 3.5);
+    }
+    // Pivot gear at deck base.
+    const gear = (cx: number, cy: number, r: number, rot: number, col: number, hi: number) => {
+      g.fillStyle(col, 1);
+      for (let i = 0; i < 8; i++) {
+        const a = rot + (i / 8) * Math.PI * 2;
+        g.fillCircle(cx + Math.cos(a) * r, cy + Math.sin(a) * r, r * 0.34);
+      }
+      g.fillCircle(cx, cy, r);
+      g.fillStyle(hi, 1).fillCircle(cx - r * 0.3, cy - r * 0.3, r * 0.42);
+      g.fillStyle(0x2a1c0e, 1).fillCircle(cx, cy, r * 0.3);
+    };
+    gear(px, py - 8, 24, c.k * Math.PI * 1.5, 0xb8860b, 0xffd98a);
+    // Golden crank: post, wheel with spokes, handle. Pulses glow.
+    const cx = d.crankX, cy = d.y - 70;
+    g.fillStyle(0x4a3220, 1).fillRect(cx - 8, cy, 16, 72);
+    g.fillStyle(0x6e4a28, 1).fillRect(cx - 8, cy, 6, 72);
+    const pulse = 0.5 + Math.sin(time / 300) * 0.25;
+    g.lineStyle(3, 0xffd98a, pulse).strokeCircle(cx, cy, 46);
+    const rot = c.k * Math.PI * 4 + (c.k !== c.target ? time / 90 : 0);
+    g.lineStyle(7, 0xd9a41e, 1).strokeCircle(cx, cy, 36);
+    g.lineStyle(3, 0xffe9a8, 0.9).strokeCircle(cx, cy, 36);
+    for (let i = 0; i < 4; i++) {
+      const a = rot + (i / 4) * Math.PI * 2;
+      g.lineStyle(6, 0xb8860b, 1).lineBetween(cx, cy, cx + Math.cos(a) * 36, cy + Math.sin(a) * 36);
+    }
+    const hx = cx + Math.cos(rot) * 48, hy = cy + Math.sin(rot) * 48;
+    g.lineStyle(7, 0x8a5a2e, 1).lineBetween(cx + Math.cos(rot) * 34, cy + Math.sin(rot) * 34, hx, hy);
+    g.fillStyle(0xff5a7a, 1).fillCircle(hx, hy, 10);
+    g.fillStyle(0xffb8c8, 1).fillCircle(hx - 3, hy - 3, 4);
+    gear(cx, cy, 13, rot, 0xd9a41e, 0xffe9a8);
+  }
+
   /** Unhit targets in front of the archer, for gentle auto-aim. */
   aimPoints(): { x: number; y: number }[] {
     return [
       ...this.targets.filter((t) => !t.hit).map((t) => ({ x: t.img.x, y: t.img.y })),
       ...this.vineBridges.filter((v) => v.state === "idle").map((v) => ({ x: v.def.seedX, y: v.def.seedY - 46 })),
+      ...this.crankBridges.map((c) => ({ x: c.def.crankX, y: c.def.y - 70 })),
     ];
   }
 }

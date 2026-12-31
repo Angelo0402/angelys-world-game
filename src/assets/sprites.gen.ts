@@ -4217,6 +4217,11 @@ export const PROPS = {
   "plat_m_20": { "file": "assets/runtime/props/plat_m_20.webp", "width": 240, "height": 82, "surface": 0.18 },
   "plat_s_20": { "file": "assets/runtime/props/plat_s_20.webp", "width": 165, "height": 82, "surface": 0.18 },
   "spikes_20": { "file": "assets/runtime/props/spikes_20.webp", "width": 100, "height": 45, "surface": 0.7 },
+  "ground_21": { "file": "assets/runtime/props/ground_21.webp", "width": 1024, "height": 120, "surface": 0.04 },
+  "plat_l_21": { "file": "assets/runtime/props/plat_l_21.webp", "width": 330, "height": 82, "surface": 0.18 },
+  "plat_m_21": { "file": "assets/runtime/props/plat_m_21.webp", "width": 240, "height": 82, "surface": 0.18 },
+  "plat_s_21": { "file": "assets/runtime/props/plat_s_21.webp", "width": 165, "height": 82, "surface": 0.18 },
+  "spikes_21": { "file": "assets/runtime/props/spikes_21.webp", "width": 100, "height": 45, "surface": 0.7 },
 } as const;
 
 export const BACKDROPS = {
