@@ -7,8 +7,8 @@ android {
         applicationId "com.angelysworld.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 94
-        versionName "1.8.3-ch20-animals-prueba"
+        versionCode 95
+        versionName "1.8.4-ch20-bg-prueba"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
