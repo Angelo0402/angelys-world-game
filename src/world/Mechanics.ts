@@ -200,7 +200,7 @@ export class Mechanics {
         const ctx = tex?.getContext();
         if (ctx) {
           const grad = ctx.createRadialGradient(220, 220, 40, 220, 220, 220);
-          grad.addColorStop(0, "rgba(255,233,168,0)");
+          grad.addColorStop(0, "rgba(255,233,168,0.55)"); // Angelo 2026-12-31: centro transparente oscurecia a Angely
           grad.addColorStop(0.35, "rgba(255,233,168,0.55)");
           grad.addColorStop(1, "rgba(255,217,122,0)");
           ctx.fillStyle = grad; ctx.fillRect(0, 0, 440, 440); tex?.refresh();
@@ -823,7 +823,8 @@ export class Mechanics {
         const p = pts[i];
         const fx = p.x + Math.sin(time / 500 + i * 1.7) * 14;
         const fy = p.y + Math.cos(time / 420 + i * 2.3) * 10;
-        const tw = 0.55 + 0.45 * Math.sin(time / 280 + i * 2.1);
+        const near = Math.max(0, 1 - Math.hypot(fx - player.x, fy - player.body.center.y) / 420);
+        const tw = (0.75 + 0.25 * Math.sin(time / 280 + i * 2.1)) * (0.7 + 0.6 * near); // nunca casi-cero; brilla cerca
         g.fillStyle(0xfff27a, 0.35 * tw).fillCircle(fx, fy, 20);
         g.fillStyle(0xfffbd8, 0.95 * tw).fillCircle(fx, fy, 6);
       }

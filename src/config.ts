@@ -35,7 +35,7 @@ export const BG11_UNDER = { w: 3490, h: 1964, ty: 0.15 };
 export const BG11_UNDER_FG = { w: 3840, h: 2161, ty: 0.65 };
 
 export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21;
-export const LAST_CHAPTER: ChapterId = 21;
+export const LAST_CHAPTER: ChapterId = 9; // Angelo 2026-12-31: chapters 10+ borrados, rebuild bien hecho desde 10
 /** Chapter de pruebas (Angelo 2026-12-24): features nuevos viven aqui, no en levels reales. */
 export const TEST_CHAPTER: ChapterId = 13;
 export type MusicTrack =
@@ -460,30 +460,6 @@ export const LEVELS: LevelInfo[] = [
   { chapter: 8, stage: 2, name: "Dune Worm", mode: "run", goal: "boss", need: 0, terrain: "flat", seed: 109, pieces: [], boss: true, tip: "The sand worm rises from the dune. Hit it while it is up!" },
   { chapter: 9, stage: 1, name: "Gumdrop Trail", mode: "run", goal: "kills", need: 10, terrain: "hills", seed: 113, pieces: ["hops", "spring", "breakWall", "steps", "spikes", "crateWall"], weapon: "ray", tip: "Grab the Bubble Ray and zap the squishies!" },
   { chapter: 9, stage: 2, name: "Bubble Falls", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 127, pieces: ["hops", "movingBridge", "breakWall", "crumble", "spring", "spikes", "steps"], tip: "Bounce the springs and find every star gem" },
-  { chapter: 10, stage: 1, name: "Shattered Causeway", mode: "run", goal: "kills", need: 12, terrain: "cliffs", seed: 149, pieces: ["hops", "steps", "breakWall", "crumble", "crateWall", "movingBridge", "spring", "target", "lift", "breakWall"], tip: "Smash the cracked crystal walls with your hammer. Clear twelve guardians to reach the crown." },
-  { chapter: 10, stage: 2, name: "The Veil Crown", mode: "run", goal: "boss", need: 0, terrain: "flat", seed: 151, pieces: [], boss: true, splash: "splash_veilcrown", tip: "Watch the pink warnings. Two forms, one crown — strike the core after each attack." },
-  // PRUEBA ch11 (2026-11-13): custom-built by buildGraveyard() in world/level.ts — pieces: [] is intentional, the layout is hand-laid. Goal coins (F6, 2026-11-15): the portal opens by collecting coins from broken chests — 3 coins per chest, 3 chests = 9 in 11-1, 4 chests = 12 in 11-2. STAND-IN for the collectible Angelo will name (his example is still pending); the old 6 star gems were the placeholder and are gone from ch11. The portal does NOT open by kills in ch11.
-  { chapter: 11, stage: 1, name: "The Graveyard", mode: "run", goal: "coins", need: 9, terrain: "cliffs", seed: 157, pieces: [], tip: "Smash the cracked floor with the HAMMER and go down. Break the chests and grab the coins!" },
-  { chapter: 11, stage: 2, name: "Graveyard Depths", mode: "run", goal: "coins", need: 12, terrain: "cliffs", seed: 163, pieces: [], tip: "Down, up, down, up — break the chests and grab the coins!" },
-  // F13 PRUEBA: chapter piloto corto completo (inicio -> cueva secreta opcional -> portal abierto).
-  { chapter: 12, stage: 1, name: "Pound the Hollow", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 167, pieces: [], tip: "Hold DOWN in the air: GROUND POUND!" },
-  { chapter: 14, stage: 1, name: "Clam Cove", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 179, pieces: [], tip: "Ride the clam bubbles up. Steer, then JUMP to pop!" },
-  { chapter: 14, stage: 2, name: "Pearl Falls", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 181, pieces: [], tip: "Find 6 star gems. Bubbles carry you to the high ones!" },
-  { chapter: 15, stage: 1, name: "Star Door Ruins", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 191, pieces: [], tip: "Walk into a light door. Same star = its twin!" },
-  { chapter: 15, stage: 2, name: "Twin Star Vault", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 193, pieces: [], tip: "Find 6 star gems. Light doors reach the high ones!" },
-  { chapter: 16, stage: 1, name: "Seedling Crossing", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 197, pieces: [], tip: "Hit the big seed! A vine bridge will grow" },
-  { chapter: 16, stage: 2, name: "The Great Bloom", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 199, pieces: [], tip: "Find 6 star gems. Grow vine bridges to cross!" },
-  { chapter: 17, stage: 1, name: "Firefly Path", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 211, pieces: [], tip: "Follow the fireflies through the dark!" },
-  { chapter: 17, stage: 2, name: "The Dark Hollow", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 223, pieces: [], tip: "Find 6 star gems. Fireflies mark the safe way!" },
-  { chapter: 18, stage: 1, name: "First Reflection", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 227, pieces: [], tip: "Hit a mirror to turn it. Guide the sunbeam!" },
-  { chapter: 18, stage: 2, name: "The Sun Crystal", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 229, pieces: [], tip: "Find 6 star gems. Mirrors wake the sun crystal!" },
-  { chapter: 19, stage: 1, name: "First Ride", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 233, pieces: [], tip: "Walk into the minecart. JUMP jumps the cart!" },
-  { chapter: 19, stage: 2, name: "Crystal Rails", mode: "run", goal: "gems", need: 6, terrain: "cliffs", seed: 239, pieces: [], tip: "Find 6 star gems. Ride the carts, jump the gaps!" },
-  { chapter: 20, stage: 1, name: "First Parade", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 241, pieces: [], tip: "Walk by a baby and it follows you. Take them home!" },
-  { chapter: 20, stage: 2, name: "Festival Parade", mode: "run", goal: "gems", need: 6, terrain: "flat", seed: 251, pieces: [], tip: "Find 6 star gems. Sing the hedgehogs aside!" },
-  { chapter: 21, stage: 1, name: "Crank Valley", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 257, pieces: [], tip: "Hit the golden crank! The bridge will swing down" },
-  { chapter: 21, stage: 2, name: "Windmill Crossing", mode: "run", goal: "gems", need: 6, terrain: "flat", seed: 263, pieces: [], tip: "Find 6 star gems. Crank every bridge down!" },
-  { chapter: 13, stage: 1, name: "Pruebas: Cristal, Wall Jump, Zipline, Burbuja", mode: "run", goal: "reach", need: 0, terrain: "flat", seed: 173, pieces: [], weapon: "sword", tip: "PRUEBA: cristal, wall jump, zipline y burbuja aqui, no en levels reales" },
 ].map((l, i) => L(l as Omit<LevelInfo, "index">, i));
 
 export const LAST_LEVEL = LEVELS.length - 1;

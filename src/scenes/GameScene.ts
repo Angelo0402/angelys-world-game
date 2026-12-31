@@ -674,7 +674,7 @@ export class GameScene extends Phaser.Scene {
       const len = seg.x1 - seg.x0;
       const body = this.add.rectangle(seg.x0 + len / 2, seg.y + 400, len, 800).setVisible(false);
       this.groundGroup.add(body);
-      this.add.rectangle(seg.x0 + len / 2, top + meta.height * 0.5, len - 6, c === 12 || c === 16 || c === 18 || c === 20 || c === 21 ? 120 : GAME_H + 200, fill) // ch16: short fill so lower safe floors show.setOrigin(0.5, 0).setDepth(9); // F13: short fill so cave shows
+      this.add.rectangle(seg.x0 + len / 2, top + meta.height * 0.5, len - 6, c === 12 || c === 16 || c === 18 || c === 20 || c === 21 ? 120 : GAME_H + 200, fill).setOrigin(0.5, 0).setDepth(9); // Angelo 2026-12-31: comentario se tragaba origin/depth -> losa plana tapaba bg/underground/fireflies
       // v60 (Angelo, 2026-11-05 playtest): ch4's terrace faces were flat
       // untextured navy slabs. Tile the ground's own ice texture down the
       // face; the flat fill stays behind it as the solid backing. The face

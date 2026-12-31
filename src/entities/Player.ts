@@ -600,6 +600,11 @@ export class Player {
       const lad = this.climbLadder!;
       if (input.jumpPressed) {
         this.exitClimb();
+      } else if (!input.upHeld && !input.downHeld && Math.abs(input.axis) > 0.6) {
+        // Angelo 2026-12-31: soltar a mitad de escalera se leia frozen
+        // (vy=0, gravedad off, eje ignorado). Eje fuerte = salir de lado.
+        this.exitClimb();
+        body.setVelocityX(input.axis * 220);
       } else {
         let vy = input.upHeld ? -CLIMB_SPEED : input.downHeld ? CLIMB_SPEED : 0;
         // PRUEBA ch11 fix (2026-11-14, phone bug 2): releasing UP just below
@@ -626,7 +631,7 @@ export class Player {
           this.climbNoGrabUp = true;
           this.climbNoGrabUntil = time + 1500;
           this.setAnim("angely_climb", "crouch");
-          this.climbCrouchUntil = time + 1200;
+          this.climbCrouchUntil = time + 450; // Angelo 2026-12-31: 1200ms se leia frozen arriba
           this.sync(time);
           return;
         }
